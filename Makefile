@@ -1,9 +1,10 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-clean sample
+.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-upload conan-clean sample
 
 f_release = build_Release
 f_debug = build_Debug
+version := $(shell grep -A2 "^project" CMakeLists.txt | sed -n 's/.*VERSION \([0-9.]*\).*/\1/p' | head -1)
 f_coverage = build_Coverage
 f_diagrams = diagrams
 app_targets = bayesnet
@@ -262,6 +263,18 @@ conan-create: ## Create Conan package
 	@conan create . --build=missing -tf "" -s:a build_type=Release
 	@conan create . --build=missing -tf "" -s:a build_type=Debug -o "&:enable_coverage=False" -o "&:enable_testing=False"
 	@echo ">>> Done"
+
+conan-upload: ## Upload the created packages to the Cimmeria remote
+	@if [ -z "$(version)" ]; then echo ">>> Could not read the version from CMakeLists.txt"; exit 1; fi; \
+	if ! conan remote list | grep -q "Cimmeria"; then \
+		echo ">>> Remote 'Cimmeria' is not configured. To set it up:"; \
+		echo "    conan remote add Cimmeria https://conan.rmontanana.es/artifactory/api/conan/Cimmeria"; \
+		echo "    conan remote login Cimmeria <username>"; \
+		exit 1; \
+	fi; \
+	echo ">>> Uploading bayesnet/$(version) to Cimmeria..."; \
+	conan upload bayesnet/$(version) --remote=Cimmeria; \
+	echo ">>> Done"
 
 conan-clean: ## Remove the bayesnet package from the Conan cache and clean build folders
 	@echo ">>> Removing bayesnet from the Conan cache and cleaning build folders..."

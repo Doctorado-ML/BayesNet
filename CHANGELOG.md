@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Build
+
+- `make conan-upload` uploads `bayesnet/<version>` to the Cimmeria remote, as in mdlp, folding, ArffFiles and PyClassifiers. The README already listed the target, but the Makefile did not have it. Development tooling only: the library and the recipe revision do not change.
+
 ## [1.5.1] - 2026-11-28
 
 ### Fixed
