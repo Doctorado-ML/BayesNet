@@ -120,8 +120,8 @@ make conan-create
 # Check that the package can be consumed (builds sample/ against it)
 make sample
 
-# Upload to a remote repository (no Makefile target)
-conan upload "bayesnet/1.5.1" -r myremote
+# Upload bayesnet/<version> to the Cimmeria remote
+make conan-upload
 ```
 
 `make conan-create` skips the test_package step (`-tf ""`); `sample/` is the consumer check.
