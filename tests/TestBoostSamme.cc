@@ -41,15 +41,16 @@ namespace {
             return this->update_weights(y, ypred, weights);
         }
     };
-    // Ten instances, one per class; the first `wrong` are misclassified.
+    // `n` instances (ten by default), one per class, with weight 1/n; the first
+    // `wrong` are misclassified.
     struct Round {
         torch::Tensor y, ypred, weights;
-        explicit Round(int wrong)
+        explicit Round(int wrong, int n = 10)
         {
-            y = torch::arange(10, torch::kInt32);
+            y = torch::arange(n, torch::kInt32);
             ypred = y.clone();
-            for (int i = 0; i < wrong; ++i) ypred[i] = (i + 1) % 10;
-            weights = torch::full({ 10 }, 0.1, torch::kFloat64);
+            for (int i = 0; i < wrong; ++i) ypred[i] = (i + 1) % n;
+            weights = torch::full({ n }, 1.0 / n, torch::kFloat64);
         }
     };
 }
@@ -89,13 +90,28 @@ TEST_CASE("SAMME threshold and amount of say", "[Boost50][Ensemble]")
     }
     SECTION("SAMME rejects at 1 - 1/K and above")
     {
+        // Eight classes and eight instances of weight 1/8: every weighted error
+        // is a multiple of 1/8 and so is the threshold 1 - 1/8, all of them exact
+        // in binary. With ten instances of weight 0.1 the error of nine wrong
+        // ones is 0.9 or 0.8999999999999999 depending on how the sum is
+        // vectorized, and the model at the threshold was accepted on some
+        // compilers (GCC 15 on x86_64).
+        const int K8 = 8;
         SammeProbe<bayesnet::XBAODE> samme;
         samme.setHyperparameters({ { "adaboost", "SAMME" } });
-        samme.setClasses(K);
-        Round at(9); // epsilon_t = 0.9 = 1 - 1/10
+        samme.setClasses(K8);
+        Round at(7, K8); // epsilon_t = 0.875 = 1 - 1/8
         auto [w, alpha, terminate] = samme.updateWeights(at.y, at.ypred, at.weights);
         REQUIRE(terminate);
         REQUIRE(alpha == 0.0);
+        Round above(8, K8); // epsilon_t = 1
+        auto [w2, alpha2, terminate2] = samme.updateWeights(above.y, above.ypred, above.weights);
+        REQUIRE(terminate2);
+        REQUIRE(alpha2 == 0.0);
+        Round below(6, K8); // epsilon_t = 0.75
+        auto [w3, alpha3, terminate3] = samme.updateWeights(below.y, below.ypred, below.weights);
+        REQUIRE_FALSE(terminate3);
+        REQUIRE(alpha3 == Catch::Approx(0.5 * (std::log(0.25 / 0.75) + std::log(K8 - 1.0))).epsilon(1e-12));
     }
     SECTION("with two classes SAMME is M1")
     {
@@ -103,7 +119,7 @@ TEST_CASE("SAMME threshold and amount of say", "[Boost50][Ensemble]")
             SammeProbe<bayesnet::XBAODE> clf;
             clf.setHyperparameters({ { "adaboost", variant } });
             clf.setClasses(2);
-            Round low(3), half(5);
+            Round low(3), half(4, 8); // 0.3, and 0.5 exactly (four of eight)
             auto [w, alpha, terminate] = clf.updateWeights(low.y, low.ypred, low.weights);
             INFO(variant);
             REQUIRE_FALSE(terminate);

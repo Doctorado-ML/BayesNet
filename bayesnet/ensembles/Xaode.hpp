@@ -63,7 +63,7 @@ namespace bayesnet {
             states_.clear();
             for (int i = 0; i < nFeatures_; i++) {
                 if (all_parents) active_parents.push_back(i);
-                states_.push_back(cardinality(states, features[i], *max_element(X[i].begin(), X[i].end())));
+                states_.push_back(cardinality(states, features, i, *max_element(X[i].begin(), X[i].end())));
             }
             states_.push_back(cardinality(states, className, *max_element(y.begin(), y.end())));
             //
