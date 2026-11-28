@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The prediction threads are limited by the CPUs of the process, not of the node.** `CountingSemaphore` allowed 95% of `std::thread::hardware_concurrency()` threads at once, which counts every CPU of the machine and ignores the CPUs the process may use (Slurm cgroups, `taskset`, `mpirun --bind-to`) and `OMP_NUM_THREADS`.
+  - **Why it matters.** Every `predict_proba` of every base model splits the test set into chunks of `min(150, m / limit + 1)` instances and starts a thread for each chunk. With a limit of 364 (a 384 CPU node) and some 1000 instances the chunks hold 3 or 4 instances. The boosted ensembles predict with the whole ensemble in every iteration, so a fold created hundreds of thousands of threads.
+  - **Measured** in the BoostA2DE experiments: one process with 8 logical CPUs, where only the number of CPUs the process believes the node has changes from 8 to 384. `fit` per fold takes 3.2 to 5.7 times longer in `XBAODE` and 1.8 to 3.3 times longer in `XBA2DE`, all of it system time; `XBAODE` on qsar-biodeg goes from 28,476 to 766,184 threads in 10 folds. `XA1DE` and `XA2DE`, which predict once per fold, do not change.
+  - **Now** the limit is 95% of the CPUs the process may run on: the affinity mask on Linux (`sched_getaffinity`), `hardware_concurrency()` elsewhere. On a machine without restrictions it is the same number as before.
+  - **`BAYESNET_MAX_THREADS`**: a positive integer in this environment variable sets the limit; any other value is ignored. It is read once, when the first model is created.
+  - Predictions do not depend on the limit: the models, their probabilities and their sizes are those of 1.5.0.
+  - New `TestThreadLimit.cc` (`[Threads]`): the available CPUs follow the affinity mask (Linux), the default limit, and the accepted and ignored values of `BAYESNET_MAX_THREADS`.
+
 ## [1.5.0] - 2026-11-12
 
 ### Added
