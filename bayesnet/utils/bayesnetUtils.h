@@ -69,6 +69,16 @@ namespace bayesnet {
         int fromMap = it == states.end() ? 0 : static_cast<int>(it->second.size());
         return std::max(fromMap, maxSeen + 1);
     }
+    // Same, for the feature at position `index` of `names`. A model trained
+    // without feature names (XSpode::fitx, XSp2de::fitx) has no entry in the map
+    // to look up, so its cardinality is the training maximum + 1.
+    inline int cardinality(const std::map<std::string, std::vector<int>>& states, const std::vector<std::string>& names, int index, int maxSeen)
+    {
+        if (index < 0 || index >= static_cast<int>(names.size())) {
+            return maxSeen + 1;
+        }
+        return cardinality(states, names[index], maxSeen);
+    }
     // Throws std::out_of_range if a value of the instance has no cell in the tables
     // (value >= cardinality), instead of reading out of range (BayesNet#47).
     inline void checkInstanceRange(const std::vector<int>& instance, const std::vector<int>& cardinalities, int nFeatures, const std::vector<std::string>& names, const char* where)

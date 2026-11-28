@@ -91,7 +91,7 @@ void XSp2de::buildModel(const torch::Tensor &weights)
   // only present in test must have its cell (BayesNet#47).
   states_.resize(nFeatures_);
   for (int f = 0; f < nFeatures_; f++) {
-    states_[f] = cardinality(states, features[f], dataset[f].max().item<int>());
+    states_[f] = cardinality(states, features, f, dataset[f].max().item<int>());
   }
   statesClass_ = cardinality(states, className, dataset[-1].max().item<int>());
 

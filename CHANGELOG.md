@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **`BAYESNET_MAX_THREADS`**: a positive integer in this environment variable sets the limit; any other value is ignored. It is read once, when the first model is created.
   - Predictions do not depend on the limit: the models, their probabilities and their sizes are those of 1.5.0.
   - New `TestThreadLimit.cc` (`[Threads]`): the available CPUs follow the affinity mask (Linux), the default limit, and the accepted and ignored values of `BAYESNET_MAX_THREADS`.
+- **`XSpode::fitx` and `XSp2de::fitx` read past the end of an empty vector.** These entry points train without feature names, and since 1.4.2 `buildModel` looked up the cardinality of each feature with `features[f]` on that empty vector: undefined behaviour, caught as an abort by a hardened libstdc++ (GCC 15 on Fedora) in the tests `Check rest` and `Test to_string and fitx`. `bayesnet::cardinality` gains an overload that takes the list of names and a position and falls back to the training maximum + 1 when there is no name. The ensembles train their models with `fit`, which always has the names, so no result changes.
+
+### Tests
+
+- **`SAMME threshold and amount of say` no longer depends on the compiler.** The case at the threshold used ten instances of weight 0.1 with ten classes: the weighted error of nine misclassified instances is 0.9 or 0.8999999999999999 depending on how the sum is vectorized, so with GCC 15 on x86_64 the model at the threshold was accepted and the test failed. It now uses eight classes and eight instances of weight 1/8, where the errors and the threshold 1 - 1/8 are exact, and checks the error at, above and below the threshold. The two-class case at 0.5 uses four of eight instances for the same reason. The library is unchanged.
 
 ## [1.5.0] - 2026-11-12
 

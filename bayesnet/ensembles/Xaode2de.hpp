@@ -52,7 +52,7 @@ namespace bayesnet {
             features_ = features;
             states_.resize(nFeatures_);
             for (int f = 0; f < nFeatures_; ++f) {
-                states_[f] = cardinality(states, features[f], *std::max_element(X[f].begin(), X[f].end()));
+                states_[f] = cardinality(states, features, f, *std::max_element(X[f].begin(), X[f].end()));
             }
             statesClass_ = cardinality(states, className, *std::max_element(y.begin(), y.end()));
             classCounts_.assign(statesClass_, 0.0);
