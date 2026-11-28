@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-28
+
 ### Fixed
 
 - **The prediction threads are limited by the CPUs of the process, not of the node.** `CountingSemaphore` allowed 95% of `std::thread::hardware_concurrency()` threads at once, which counts every CPU of the machine and ignores the CPUs the process may use (Slurm cgroups, `taskset`, `mpirun --bind-to`) and `OMP_NUM_THREADS`.
@@ -21,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Tests
 
 - **`SAMME threshold and amount of say` no longer depends on the compiler.** The case at the threshold used ten instances of weight 0.1 with ten classes: the weighted error of nine misclassified instances is 0.9 or 0.8999999999999999 depending on how the sum is vectorized, so with GCC 15 on x86_64 the model at the threshold was accepted and the test failed. It now uses eight classes and eight instances of weight 1/8, where the errors and the threshold 1 - 1/8 are exact, and checks the error at, above and below the threshold. The two-class case at 0.5 uses four of eight instances for the same reason. The library is unchanged.
+
+### Build
+
+- Version 1.5.1; `sample/` consumes `bayesnet/1.5.1`. No public signature changes and the models, their versions and their predictions are those of 1.5.0. `CountingSemaphore.h` and `bayesnetUtils.h` change inline code, so code built against the headers has to be rebuilt (PyClassifiers, Platform), with no source change.
 
 ## [1.5.0] - 2026-11-12
 
