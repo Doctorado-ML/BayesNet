@@ -3,7 +3,7 @@
 Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, «Plan de desarrollo BayesNet 2.0.0», §5 fase 0).
 
 - **Fecha**: 2026-12-16.
-- **Estado**: **abierta**. Hecha en Linux; faltan macOS y la ejecución con sanitizadores (ver «Abierto»). La puerta de la fase no está pasada y la fase 1 no empieza.
+- **Estado**: **abierta**. Hecha en Linux; falta macOS (ver «Abierto»). La puerta de la fase no está pasada y la fase 1 no empieza.
 - **Código de producción**: sin cambios. `bayesnet/` es el de `main` (`0fb155b`, versión 1.5.1).
 
 ## Commit probado y plataformas
@@ -11,7 +11,7 @@ Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, «Plan de desarrollo Ba
 | | Linux | macOS |
 |---|---|---|
 | Plataforma | x86-64, Fedora 44, GCC 16.2.1, 32 hilos | arm64, clang |
-| Commit | `3e8e4c4` (rama `test/golden-regression`: `2e578c8` red de regresión, `493e34c` oráculo y datos, `3e8e4c4` sanitizadores, sobre `0fb155b`) | — |
+| Commit | `1db567c` (rama `test/golden-regression`: `2e578c8` red de regresión, `493e34c` oráculo y datos, `3e8e4c4` sanitizadores, sobre `0fb155b`) | — |
 | Estado | Ejecutado | **Sin ejecutar** |
 
 ## Resultado por paso
@@ -22,7 +22,7 @@ Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, «Plan de desarrollo Ba
 | 0.2 Red de regresión | La red pasa sobre la 1.5.1 en las dos plataformas; diferencias entre plataformas con su tolerancia documentada | Linux: `All tests passed (180 assertions in 3 test cases)` con `[Golden]`. Dos generaciones seguidas dan ficheros idénticos byte a byte. macOS: sin ejecutar |
 | 0.3 Datos de la auditoría | Cada fichero con su SHA-256 y su procedencia en `tests/README.md` | Hecho: 7 folds con las salidas de Weka (`tests/data/weka`) y 4 ficheros de la auditoría (`tests/data/audit`), con SHA-256 y procedencia. Casos a mano escritos como pruebas. Con una desviación (ver abajo) |
 | 0.4 Oráculo de fuerza bruta | Coincide con las salidas de Weka guardadas en 0.3 a 1e-9; es independiente de los motores | Hecho: `All tests passed (14987 assertions in 7 test cases)` con `[Oracle]`. Mismas predicciones y diferencia ≤ 1e-9 con el A1DE de Weka en 7 folds y con el A2DE en 6 |
-| 0.5 Sanitizadores | La suite pasa limpia sobre la 1.5.1, o los avisos quedan inventariados | **Sin ejecutar**. `make test-asan` y la opción `ENABLE_SANITIZERS` están escritos; el enlazado falla en esta máquina porque no están instalados `libasan` ni `libubsan` |
+| 0.5 Sanitizadores | La suite pasa limpia sobre la 1.5.1, o los avisos quedan inventariados | Linux: `make test-asan` da `All tests passed (282219 assertions in 194 test cases)` en 10 min 56 s, **sin ningún aviso** de ASan, de LeakSanitizer ni de UBSan (UBSan sin recuperación: un aviso habría abortado). El binario enlaza `libasan.so.8` y `libubsan.so.1`; solo está instrumentado el código compilado aquí, no libtorch. macOS: sin ejecutar |
 
 Suite completa en Linux con todo lo anterior: `All tests passed (282219 assertions in 194 test cases)`, 2 min 15 s (antes, unos 30 s: la red añade 75 s y el oráculo 8 s).
 
@@ -73,8 +73,8 @@ No hay en esta fase.
 | | Qué | Quién |
 |---|---|---|
 | 1 | **macOS**: `make test`; `make golden` para escribir los ficheros de diferencias; anotar cada diferencia y su causa en la tabla de `tests/README.md` | Ricardo (o una sesión en el Mac) |
-| 2 | **Sanitizadores**: instalar `libasan` y `libubsan` (`sudo dnf install libasan libubsan`) y ejecutar `make test-asan`; inventariar los avisos | Ricardo instala; la ejecución puede hacerla Claude |
-| 3 | **Publicar la rama** `test/golden-regression` (cuatro commits firmados, sin subir). Los pasos 0.2 a 0.5 van en una sola rama, con un commit por paso, y no en una rama por paso como pide la regla 2 del plan | Ricardo decide si se separa |
-| 4 | **Incidencias y PR en Gitea** de los pasos 0.2 a 0.5: Claude no tiene acceso a la API | Ricardo |
+| 2 | **Sanitizadores en macOS**: `make test-asan` (allí sin detección de fugas, que no existe en arm64) | Ricardo (o una sesión en el Mac) |
+| 3 | Los pasos 0.2 a 0.5 van en una sola rama (`test/golden-regression`, subida), con un commit por paso y un solo PR, y no en una rama por paso como pide la regla 2 del plan. Incidencia: #55 | Ricardo decide si se separa |
+| 4 | **Fusionar el PR** de la fase | Ricardo |
 | 5 | Borrar la rama remota `v2/phase-0-golden-tests` | Ricardo |
 | 6 | `plan_2_0.md` sigue con su nombre: el plan lo renombra en la fase 7, pero el riesgo «dos planes llamados 2.0» pedía resolverlo antes de la primera incidencia | Ricardo |
