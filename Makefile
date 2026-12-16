@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-upload conan-clean sample
+.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-upload conan-clean sample golden
 
 f_release = build_Release
 f_debug = build_Debug
@@ -159,6 +159,12 @@ test: ## Run tests (opt="-s") to verbose output the tests, (opt="-c='Test Maximu
 		fi ; \
 	done
 	@echo ">>> Done";
+
+golden: ## Regenerate the golden regression files (tests/data/golden). Only when a change of behaviour is intended!
+	@echo ">>> Regenerating golden files...";
+	@cmake --build $(f_debug) -t $(test_targets) --parallel $(JOBS)
+	@cd $(f_debug)/tests && GOLDEN_GENERATE=1 ./TestBayesNet "[Golden]"
+	@echo ">>> Done. Review the diff of tests/data/golden before committing.";
 
 coverage: ## Build the instrumented tests, run them and generate the report
 	@echo ">>> Building tests with coverage..."

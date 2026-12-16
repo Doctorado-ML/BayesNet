@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Tests
+
+- **Golden regression net** (`TestGolden.cc`, `[Golden]`), the safety net of the 2.0.0 development. The 18 models are fitted on the datasets of `tests/data` and their hits, predictions, first rows of `predict_proba`, size counters, graph, notes and status are compared with reference values generated with 1.5.1 and stored in `tests/data/golden/`; the hyperparameters of the boosted ensembles and of `KDB`, `TAN`, `AODE`, `A2DE`, `XSP2DE` and `XA2DE` have their own entries. The net says that nothing has changed, not that a value is right.
+  - The reference is the Linux x86-64 one. Another platform keeps, in `golden_<model>.<platform>.json`, only the entries that differ there.
+  - `make golden` regenerates the files (`GOLDEN_MODEL=<model>` limits it to one model). Only when a change of behaviour is intended, in a commit of its own.
+  - `tests/README.md` describes the suite and the net. The library is unchanged.
+
 ### Build
 
 - `make conan-upload` uploads `bayesnet/<version>` to the Cimmeria remote, as in mdlp, folding, ArffFiles and PyClassifiers. The README already listed the target, but the Makefile did not have it. Development tooling only: the library and the recipe revision do not change.
