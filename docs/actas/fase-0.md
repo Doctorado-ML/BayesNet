@@ -3,7 +3,7 @@
 Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, «Plan de desarrollo BayesNet 2.0.0», §5 fase 0).
 
 - **Fecha**: 2026-12-16.
-- **Estado**: **abierta**. Hecha en Linux; faltan macOS, la ejecución con sanitizadores y los commits (ver «Abierto»). La puerta de la fase no está pasada y la fase 1 no empieza.
+- **Estado**: **abierta**. Hecha en Linux; faltan macOS y la ejecución con sanitizadores (ver «Abierto»). La puerta de la fase no está pasada y la fase 1 no empieza.
 - **Código de producción**: sin cambios. `bayesnet/` es el de `main` (`0fb155b`, versión 1.5.1).
 
 ## Commit probado y plataformas
@@ -11,7 +11,7 @@ Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, «Plan de desarrollo Ba
 | | Linux | macOS |
 |---|---|---|
 | Plataforma | x86-64, Fedora 44, GCC 16.2.1, 32 hilos | arm64, clang |
-| Commit | `0fb155b` más los cambios de esta fase, sin confirmar (rama `test/golden-regression`) | — |
+| Commit | `3e8e4c4` (rama `test/golden-regression`: `2e578c8` red de regresión, `493e34c` oráculo y datos, `3e8e4c4` sanitizadores, sobre `0fb155b`) | — |
 | Estado | Ejecutado | **Sin ejecutar** |
 
 ## Resultado por paso
@@ -74,7 +74,7 @@ No hay en esta fase.
 |---|---|---|
 | 1 | **macOS**: `make test`; `make golden` para escribir los ficheros de diferencias; anotar cada diferencia y su causa en la tabla de `tests/README.md` | Ricardo (o una sesión en el Mac) |
 | 2 | **Sanitizadores**: instalar `libasan` y `libubsan` (`sudo dnf install libasan libubsan`) y ejecutar `make test-asan`; inventariar los avisos | Ricardo instala; la ejecución puede hacerla Claude |
-| 3 | **Commits**: la firma GPG pide la contraseña en el escritorio y caduca; los cambios están sin confirmar en la rama `test/golden-regression` | Ricardo |
+| 3 | **Publicar la rama** `test/golden-regression` (cuatro commits firmados, sin subir). Los pasos 0.2 a 0.5 van en una sola rama, con un commit por paso, y no en una rama por paso como pide la regla 2 del plan | Ricardo decide si se separa |
 | 4 | **Incidencias y PR en Gitea** de los pasos 0.2 a 0.5: Claude no tiene acceso a la API | Ricardo |
 | 5 | Borrar la rama remota `v2/phase-0-golden-tests` | Ricardo |
 | 6 | `plan_2_0.md` sigue con su nombre: el plan lo renombra en la fase 7, pero el riesgo «dos planes llamados 2.0» pedía resolverlo antes de la primera incidencia | Ricardo |
