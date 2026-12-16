@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The reference is the Linux x86-64 one. Another platform keeps, in `golden_<model>.<platform>.json`, only the entries that differ there.
   - `make golden` regenerates the files (`GOLDEN_MODEL=<model>` limits it to one model). Only when a change of behaviour is intended, in a commit of its own.
   - `tests/README.md` describes the suite and the net. The library is unchanged.
+- **Brute force reference of the AnDE family** (`AnDEOracle.h`, `TestAnDEOracle.cc`, `[Oracle]`): SPODE, SP2DE, AODE and A2DE written without any optimization and without code of the engines, with the additive and the m estimates, the two aggregations, weights and the frequency limit of Weka. It agrees with cases computed by hand (1e-12) and with the A1DE and the A2DE of Weka 3.9.3 (package AnDE 1.2.1) on the folds of `tests/data/weka` (same predictions, 1e-9), and `XSpode`, `XSp2de` and `XA2DE` of 1.5.1 agree with it (1e-9).
+  - `tests/weka/generate.sh` writes the folds and the answers of Weka. It is not part of the suite.
+  - `tests/data/audit` holds the measures of the BoostA2DE experiment audit that the heavy tests of the 2.0.0 development are compared with.
 
 ### Build
 
