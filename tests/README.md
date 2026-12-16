@@ -60,11 +60,12 @@ The net was seen failing before it was trusted: multiplying the pseudocount of `
 
 The reference is the Linux one everywhere. A platform where some entry differs has its own file, `golden_<model>.<platform>.json` (for example `golden_KDBLd.darwin-arm64.json`), **with only the entries that differ there**: those replace the reference ones on that platform, and the file is the list of known differences between platforms. `make golden` on a platform other than Linux x86-64 writes these files, and removes the ones that are no longer needed.
 
-A difference between platforms is not a defect by itself (floating point ties in the mutual information rankings are broken differently by each libtorch build), but each one is listed in the table below with its cause.
+A difference between platforms is not a defect by itself (floating point ties in the mutual information rankings are broken differently by each libtorch build), but each one is listed in the table below with its cause. Measured with 1.5.1 on macOS 27.2 arm64 with Apple clang 21: of the 180 entries of the net, 2 differ, both in the local discretization of glass.
 
 | Model | Entry | Platform | Difference | Cause |
 |---|---|---|---|---|
-| | | | | |
+| `KDBLd` | glass | darwin-arm64 | `states` 63 → 59; `hits` 185 → 186; one prediction; the 60 stored probabilities, by up to 3.9e-02. Same graph, nodes, edges and notes | The local discretization of glass ends with 4 intervals fewer on arm64. It is the difference already studied in `analisis_portabilidad_tests.md` (section 7.quinquies), where no decision near a boundary was found |
+| `AODELd` | glass | darwin-arm64 | `states` 469 → 467. Predictions, probabilities, graph, nodes, edges and notes are the same | The same local discretization, in its SPODELd models: 2 intervals fewer. It does not reach the votes |
 
 ### Regenerating
 

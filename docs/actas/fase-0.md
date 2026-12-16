@@ -3,26 +3,26 @@
 Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, «Plan de desarrollo BayesNet 2.0.0», §5 fase 0).
 
 - **Fecha**: 2026-12-16.
-- **Estado**: **abierta**. Hecha en Linux; falta macOS (ver «Abierto»). La puerta de la fase no está pasada y la fase 1 no empieza.
+- **Estado**: **puerta pasada** el 2026-12-16: la red de regresión está en verde sobre la 1.5.1 en Linux y en macOS. Queda fusionar el PR 56 (ver «Abierto»).
 - **Código de producción**: sin cambios. `bayesnet/` es el de `main` (`0fb155b`, versión 1.5.1).
 
 ## Commit probado y plataformas
 
 | | Linux | macOS |
 |---|---|---|
-| Plataforma | x86-64, Fedora 44, GCC 16.2.1, 32 hilos | arm64, clang |
-| Commit | `1db567c` (rama `test/golden-regression`: `2e578c8` red de regresión, `493e34c` oráculo y datos, `3e8e4c4` sanitizadores, sobre `0fb155b`) | — |
-| Estado | Ejecutado | **Sin ejecutar** |
+| Plataforma | x86-64, Fedora 44, GCC 16.2.1, 32 hilos | arm64, macOS 27.2.1, Apple clang 21.0.0 |
+| Commit | `1db567c` (rama `test/golden-regression`: `2e578c8` red de regresión, `493e34c` oráculo y datos, `3e8e4c4` sanitizadores, sobre `0fb155b`) | `899e1b8` (el anterior más los dos ficheros de diferencias de macOS) |
+| Estado | Ejecutado | Ejecutado, en una sesión de Claude Code abierta por Ricardo en el Mac |
 
 ## Resultado por paso
 
 | Paso | Verificación del plan | Resultado |
 |---|---|---|
-| 0.1 Punto de partida | `make test` pasa en las dos plataformas; se anota el número de casos y aserciones | Linux: `All tests passed (267052 assertions in 184 test cases)` sobre `0fb155b`. `tooling/conan-upload` ya estaba fusionada (PR 54). macOS: sin ejecutar |
-| 0.2 Red de regresión | La red pasa sobre la 1.5.1 en las dos plataformas; diferencias entre plataformas con su tolerancia documentada | Linux: `All tests passed (180 assertions in 3 test cases)` con `[Golden]`. Dos generaciones seguidas dan ficheros idénticos byte a byte. macOS: sin ejecutar |
+| 0.1 Punto de partida | `make test` pasa en las dos plataformas; se anota el número de casos y aserciones | Linux: `All tests passed (267052 assertions in 184 test cases)` sobre `0fb155b`. `tooling/conan-upload` ya estaba fusionada (PR 54). macOS: la suite anterior a la red pasa entera (ver 0.2) |
+| 0.2 Red de regresión | La red pasa sobre la 1.5.1 en las dos plataformas; diferencias entre plataformas con su tolerancia documentada | Linux: `All tests passed (180 assertions in 3 test cases)` con `[Golden]`. Dos generaciones seguidas dan ficheros idénticos byte a byte. macOS: contra la referencia de Linux fallan 2 de las 180 entradas y nada más (`193 passed, 1 failed` de 194 casos); con sus dos ficheros de diferencias, `All tests passed (282212 assertions in 194 test cases)` |
 | 0.3 Datos de la auditoría | Cada fichero con su SHA-256 y su procedencia en `tests/README.md` | Hecho: 7 folds con las salidas de Weka (`tests/data/weka`) y 4 ficheros de la auditoría (`tests/data/audit`), con SHA-256 y procedencia. Casos a mano escritos como pruebas. Con una desviación (ver abajo) |
 | 0.4 Oráculo de fuerza bruta | Coincide con las salidas de Weka guardadas en 0.3 a 1e-9; es independiente de los motores | Hecho: `All tests passed (14987 assertions in 7 test cases)` con `[Oracle]`. Mismas predicciones y diferencia ≤ 1e-9 con el A1DE de Weka en 7 folds y con el A2DE en 6 |
-| 0.5 Sanitizadores | La suite pasa limpia sobre la 1.5.1, o los avisos quedan inventariados | Linux: `make test-asan` da `All tests passed (282219 assertions in 194 test cases)` en 10 min 56 s, **sin ningún aviso** de ASan, de LeakSanitizer ni de UBSan (UBSan sin recuperación: un aviso habría abortado). El binario enlaza `libasan.so.8` y `libubsan.so.1`; solo está instrumentado el código compilado aquí, no libtorch. macOS: sin ejecutar |
+| 0.5 Sanitizadores | La suite pasa limpia sobre la 1.5.1, o los avisos quedan inventariados | Linux: `make test-asan` da `All tests passed (282219 assertions in 194 test cases)` en 10 min 56 s, **sin ningún aviso** de ASan, de LeakSanitizer ni de UBSan (UBSan sin recuperación: un aviso habría abortado). El binario enlaza `libasan.so.8` y `libubsan.so.1`; solo está instrumentado el código compilado aquí, no libtorch. macOS (sin detección de fugas, que no existe en arm64): `All tests passed (282212 assertions in 194 test cases)` en 6 min 57 s, sin ningún aviso |
 
 Suite completa en Linux con todo lo anterior: `All tests passed (282219 assertions in 194 test cases)`, 2 min 15 s (antes, unos 30 s: la red añade 75 s y el oráculo 8 s).
 
@@ -33,7 +33,16 @@ Suite completa en Linux con todo lo anterior: `All tests passed (282219 assertio
 - **Qué compara**, para 18 modelos: aciertos, predicciones (las 20 primeras y un hash de todas), 10 filas de `predict_proba` con todos sus dígitos (tolerancia 1e-9; 1e-6 si el modelo devuelve float32), contadores de tamaño, hash del grafo, notas y estado. Además, 14 variantes de hiperparámetros del *boosting* (9 en `XBA2DE`) y 6 de otros modelos. Descripción completa en `tests/README.md`.
 - **Se ha visto fallar**: con la pseudocuenta de `Network` multiplicada por 1,001, se ponen en rojo los 11 modelos sobre `Network` cuyas probabilidades son medias, y siguen en verde los modelos X, que no la usan. El cambio se deshizo.
 - **Rama `v2/phase-0-golden-tests`: se descarta** (decisión que el plan dejaba a este paso). Está 88 commits por detrás de `main`, sus valores son de la 1.2.x, omite la comparación fuera de Linux y arrastra reescrituras de la suite que `main` ya resolvió de otra forma. Se ha reutilizado el diseño de su `TestGolden.cc`. La rama remota sigue donde estaba: borrarla es decisión de Ricardo.
-- **Plataformas**: la referencia es la de Linux en todas. Una plataforma con diferencias guarda solo las entradas que cambian en `golden_<modelo>.<plataforma>.json`; `make golden` en el Mac escribe esos ficheros. Hasta que se ejecute allí no se sabe qué entradas difieren (se espera, al menos, `KDBLd` en `glass`).
+- **Plataformas**: la referencia es la de Linux en todas. Una plataforma con diferencias guarda solo las entradas que cambian en `golden_<modelo>.<plataforma>.json`.
+- **Diferencias en macOS arm64**: 2 entradas de 180, las dos en la discretización local de `glass`; el grafo coincide en ambas.
+
+  | Entrada | Qué cambia | Qué no cambia |
+  |---|---|---|
+  | `KDBLd`, `glass` | `states` 63 → 59; aciertos 185 → 186; una predicción; las 60 probabilidades guardadas, hasta 3,9e-02 | Grafo, nodos, aristas y notas |
+  | `AODELd`, `glass` | `states` 469 → 467 | Todo lo demás: predicciones, probabilidades (diferencia 0), grafo y notas |
+
+  La de `KDBLd` es la ya estudiada en `analisis_portabilidad_tests.md` (§7.quinquies). La de `AODELd` no constaba: la suite anterior no comprueba su número de estados. Ninguna toca a los modelos de la 2.0.0 (`XA1DE`, `XA2DE`, `XSpode`, `XSp2de`, `XBAODE`, `XBA2DE`), que coinciden en las dos plataformas dentro de la tolerancia.
+- **El número de aserciones difiere entre plataformas** (282.219 en Linux, 282.212 en macOS) con los mismos 194 casos: hay comprobaciones condicionadas a la plataforma, como las de afinidad de `TestThreadLimit`.
 
 ### 0.3 Datos — desviación respecto al plan
 
@@ -72,8 +81,6 @@ No hay en esta fase.
 
 | | Qué | Quién |
 |---|---|---|
-| 1 | **macOS**: `make test`; `make golden` para escribir los ficheros de diferencias; anotar cada diferencia y su causa en la tabla de `tests/README.md` | Ricardo (o una sesión en el Mac) |
-| 2 | **Sanitizadores en macOS**: `make test-asan` (allí sin detección de fugas, que no existe en arm64) | Ricardo (o una sesión en el Mac) |
 | 3 | Los pasos 0.2 a 0.5 van en una sola rama (`test/golden-regression`, subida), con un commit por paso y un solo PR, y no en una rama por paso como pide la regla 2 del plan. Incidencia: #55 | Ricardo decide si se separa |
 | 4 | **Fusionar el PR** de la fase | Ricardo |
 | 5 | Borrar la rama remota `v2/phase-0-golden-tests` | Ricardo |
