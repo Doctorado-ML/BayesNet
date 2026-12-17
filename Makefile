@@ -1,11 +1,12 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-upload conan-clean sample
+.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-upload conan-clean sample golden asan-setup test-asan
 
 f_release = build_Release
 f_debug = build_Debug
 version := $(shell grep -A2 "^project" CMakeLists.txt | sed -n 's/.*VERSION \([0-9.]*\).*/\1/p' | head -1)
 f_coverage = build_Coverage
+f_asan = build_Asan
 f_diagrams = diagrams
 app_targets = bayesnet
 test_targets = TestBayesNet
@@ -89,7 +90,7 @@ setup: ## Install dependencies for tests and coverage
 clean: ## Clean the project
 	@echo ">>> Cleaning the project..."
 	@if test -f CMakeCache.txt ; then echo "- Deleting CMakeCache.txt"; rm -f CMakeCache.txt; fi
-	@for folder in $(f_release) $(f_debug) $(f_coverage) vpcpkg_installed install_test ; do \
+	@for folder in $(f_release) $(f_debug) $(f_coverage) $(f_asan) vpcpkg_installed install_test ; do \
 		if test -d "$$folder" ; then \
 			echo "- Deleting $$folder folder" ; \
 			rm -rf "$$folder"; \
@@ -109,6 +110,9 @@ release: ## Setup release version using Conan
 
 coverage-setup: ## Setup the instrumented build used by make coverage
 	@$(call setup_target,"Debug","$(f_coverage)",-DENABLE_TESTING=ON -DENABLE_COVERAGE=ON)
+
+asan-setup: ## Setup the build with ASan and UBSan used by make test-asan
+	@$(call setup_target,"Debug","$(f_asan)",-DENABLE_TESTING=ON -DENABLE_SANITIZERS=ON)
 
 buildd: ## Build the debug && test targets
 	@cmake --build $(f_debug) --config Debug -t $(app_targets) --parallel $(JOBS)
@@ -145,6 +149,13 @@ clean-test: ## Clean the tests info of both test builds
 	$(call ClearTestsIn,$(f_coverage))
 	@echo ">>> Done";
 
+# detect_leaks=1 is already the default on Linux; it is spelled out because
+# LeakSanitizer does not exist on macOS arm64, where it has to be 0.
+ifeq ($(shell uname -s),Darwin)
+asan_options ?= detect_leaks=0
+else
+asan_options ?= detect_leaks=1
+endif
 opt = ""
 test: ## Run tests (opt="-s") to verbose output the tests, (opt="-c='Test Maximum Spanning Tree'") to run only that section
 	@echo ">>> Running BayesNet tests...";
@@ -159,6 +170,19 @@ test: ## Run tests (opt="-s") to verbose output the tests, (opt="-c='Test Maximu
 		fi ; \
 	done
 	@echo ">>> Done";
+
+test-asan: ## Build and run the tests with ASan and UBSan (opt="[Network]" to run only that category)
+	@echo ">>> Running BayesNet tests with sanitizers..."
+	@if [ ! -d $(f_asan) ] ; then $(MAKE) asan-setup ; fi
+	@cmake --build $(f_asan) -t $(test_targets) --parallel $(JOBS)
+	@cd $(f_asan)/tests && ASAN_OPTIONS=$(asan_options) UBSAN_OPTIONS=print_stacktrace=1 ./TestBayesNet $(opt)
+	@echo ">>> Done";
+
+golden: ## Regenerate the golden regression files (tests/data/golden). Only when a change of behaviour is intended!
+	@echo ">>> Regenerating golden files...";
+	@cmake --build $(f_debug) -t $(test_targets) --parallel $(JOBS)
+	@cd $(f_debug)/tests && GOLDEN_GENERATE=1 ./TestBayesNet "[Golden]"
+	@echo ">>> Done. Review the diff of tests/data/golden before committing.";
 
 coverage: ## Build the instrumented tests, run them and generate the report
 	@echo ">>> Building tests with coverage..."

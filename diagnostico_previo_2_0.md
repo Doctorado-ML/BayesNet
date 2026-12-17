@@ -198,4 +198,4 @@ regresión numérica con valores de referencia por modelo y dataset.
 4. **P3 + P4**: Ld como decorador y motor de boosting único.
 5. **Limpieza, documentación y publicación de 2.0.0** con guía de migración.
 
-El plan detallado de ejecución se encuentra en `plan_2_0.md`.
+El plan detallado de ejecución se encuentra en `plan_refactorizacion_api.md` (antes `plan_2_0.md`).

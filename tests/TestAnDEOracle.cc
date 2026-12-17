@@ -1,0 +1,632 @@
+// ***************************************************************
+// SPDX-FileCopyrightText: Copyright 2026 Ricardo Montañana Gómez
+// SPDX-FileType: SOURCE
+// SPDX-License-Identifier: MIT
+// ***************************************************************
+
+// Tests of the brute force reference of the AnDE family (AnDEOracle.h) and, with
+// it, of the engines of the library. The oracle is checked against three things
+// that do not depend on it: cases computed by hand, the A1DE and the A2DE of
+// Weka on the folds of tests/data/weka, and the properties of the algorithm.
+// See tests/README.md.
+
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <nlohmann/json.hpp>
+#include "AnDEOracle.h"
+#include "TestUtils.h"
+#include "bayesnet/config.h"
+#include "bayesnet/classifiers/XSPODE.h"
+#include "bayesnet/classifiers/XSP2DE.h"
+#include "bayesnet/ensembles/XA2DE.h"
+
+using json = nlohmann::json;
+using ande_oracle::Aggregation;
+using ande_oracle::AnDE;
+using ande_oracle::Estimate;
+using ande_oracle::Instance;
+using ande_oracle::SPnDE;
+using Catch::Matchers::WithinAbs;
+
+namespace {
+    const double HAND = 1e-12;  // cases computed by hand
+    const double WEKA = 1e-9;   // Weka and the engines of the library
+
+    // ---------------------------------------------------------------------
+    // The dataset of the cases computed by hand. Two features and two classes:
+    //
+    //    x0  x1  class
+    //     0   0    0
+    //     0   1    0
+    //     1   1    0
+    //     1   2    1
+    //     0   2    1
+    //
+    // x0 has 2 values. x1 is declared with 4, and the value 3 never appears.
+    // ---------------------------------------------------------------------
+    const std::vector<Instance> HAND_X = { {0, 0}, {0, 1}, {1, 1}, {1, 2}, {0, 2} };
+    const std::vector<int> HAND_Y = { 0, 0, 0, 1, 1 };
+    const std::vector<int> HAND_CARDINALITY = { 2, 4 };
+    const int HAND_CLASSES = 2;
+
+    void requireDistribution(const std::vector<double>& actual, const std::vector<double>& expected, double tolerance)
+    {
+        REQUIRE(actual.size() == expected.size());
+        for (size_t c = 0; c < expected.size(); ++c) {
+            INFO("class " << c);
+            REQUIRE_THAT(actual[c], WithinAbs(expected[c], tolerance));
+        }
+    }
+    std::vector<double> exp_all(std::vector<double> logs)
+    {
+        for (auto& value : logs) {
+            value = std::exp(value);
+        }
+        return logs;
+    }
+
+    // ---------------------------------------------------------------------
+    // Folds of tests/data/weka: a discretized train and test and what the A1DE
+    // and the A2DE of Weka answer for the test.
+    // ---------------------------------------------------------------------
+    const char VALUE_BASE = '0'; // a value v is stored as the character '0' + v
+    const int MAX_CARDINALITY = 78;
+
+    struct Fold {
+        std::string dataset;
+        std::vector<int> cardinality;
+        int numClasses;
+        std::vector<Instance> X_train, X_test; // one instance per row
+        std::vector<int> y_train, y_test;
+        json weka;
+    };
+    std::string weka_dir()
+    {
+        return std::string(data_path.begin(), data_path.end()) + "weka/";
+    }
+    std::vector<int> decode(const std::string& text)
+    {
+        std::vector<int> values;
+        values.reserve(text.size());
+        for (char c : text) {
+            values.push_back(c - VALUE_BASE);
+        }
+        return values;
+    }
+    std::string encode(const torch::Tensor& values)
+    {
+        auto v = values.to(torch::kInt32).contiguous();
+        std::string text;
+        for (int64_t i = 0; i < v.size(0); ++i) {
+            text.push_back(static_cast<char>(VALUE_BASE + v[i].item<int>()));
+        }
+        return text;
+    }
+    std::vector<Instance> rows(const json& columns)
+    {
+        std::vector<Instance> result;
+        for (size_t f = 0; f < columns.size(); ++f) {
+            auto column = decode(columns[f].get<std::string>());
+            if (result.empty()) {
+                result.assign(column.size(), Instance(columns.size()));
+            }
+            for (size_t i = 0; i < column.size(); ++i) {
+                result[i][f] = column[i];
+            }
+        }
+        return result;
+    }
+    Fold load_fold(const std::string& dataset)
+    {
+        std::ifstream file(weka_dir() + dataset + ".json");
+        if (!file.is_open()) {
+            FAIL("Fold not found: " << weka_dir() + dataset + ".json");
+        }
+        auto content = json::parse(file);
+        Fold fold;
+        fold.dataset = dataset;
+        fold.cardinality = content.at("cardinalities").get<std::vector<int>>();
+        fold.numClasses = content.at("classes").get<int>();
+        fold.X_train = rows(content.at("train").at("X"));
+        fold.y_train = decode(content.at("train").at("y").get<std::string>());
+        fold.X_test = rows(content.at("test").at("X"));
+        fold.y_test = decode(content.at("test").at("y").get<std::string>());
+        fold.weka = content.at("weka");
+        return fold;
+    }
+    // Largest difference with the distributions of Weka, and how many
+    // predictions differ
+    struct Comparison {
+        double maxDifference = 0.0;
+        int differentPredictions = 0;
+    };
+    template <typename Predictor>
+    Comparison compare_with_weka(const Fold& fold, const std::string& model, Predictor posterior)
+    {
+        Comparison result;
+        const auto& expected = fold.weka.at(model).at("proba");
+        REQUIRE(expected.size() == fold.X_test.size());
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            const auto weka = expected[i].get<std::vector<double>>(); // throws on a null (NaN in Weka)
+            const std::vector<double> actual = posterior(i);
+            REQUIRE(actual.size() == weka.size());
+            for (size_t c = 0; c < weka.size(); ++c) {
+                result.maxDifference = std::max(result.maxDifference, std::abs(actual[c] - weka[c]));
+            }
+            result.differentPredictions += ande_oracle::argmax(actual) != ande_oracle::argmax(weka) ? 1 : 0;
+        }
+        return result;
+    }
+    // Tensors and names with which the classifiers of the library are fitted
+    struct LibraryData {
+        torch::Tensor X_train, y_train, X_test;
+        std::vector<std::string> features;
+        std::string className = "class";
+        std::map<std::string, std::vector<int>> states;
+    };
+    torch::Tensor to_tensor(const std::vector<Instance>& X, size_t numFeatures)
+    {
+        auto tensor = torch::zeros({ static_cast<int64_t>(numFeatures), static_cast<int64_t>(X.size()) }, torch::kInt32);
+        for (size_t i = 0; i < X.size(); ++i) {
+            for (size_t f = 0; f < numFeatures; ++f) {
+                tensor[f][i] = X[i][f];
+            }
+        }
+        return tensor;
+    }
+    LibraryData library_data(const std::vector<Instance>& X_train, const std::vector<int>& y_train, const std::vector<Instance>& X_test,
+        const std::vector<int>& cardinality, int numClasses)
+    {
+        LibraryData data;
+        data.X_train = to_tensor(X_train, cardinality.size());
+        data.X_test = to_tensor(X_test, cardinality.size());
+        data.y_train = torch::tensor(y_train, torch::kInt32);
+        for (size_t f = 0; f < cardinality.size(); ++f) {
+            data.features.push_back("f" + std::to_string(f));
+            data.states[data.features.back()] = std::vector<int>(cardinality[f]);
+            std::iota(data.states[data.features.back()].begin(), data.states[data.features.back()].end(), 0);
+        }
+        data.states[data.className] = std::vector<int>(numClasses);
+        std::iota(data.states[data.className].begin(), data.states[data.className].end(), 0);
+        return data;
+    }
+    // The library takes one vector per feature. Through tensors the engines answer
+    // in float32; through vectors, in double, which is what is compared here.
+    std::vector<std::vector<int>> columns(const std::vector<Instance>& X, size_t numFeatures)
+    {
+        std::vector<std::vector<int>> result(numFeatures, std::vector<int>(X.size()));
+        for (size_t i = 0; i < X.size(); ++i) {
+            for (size_t f = 0; f < numFeatures; ++f) {
+                result[f][i] = X[i][f];
+            }
+        }
+        return result;
+    }
+}
+
+TEST_CASE("Oracle: SPODE computed by hand", "[Oracle]")
+{
+    const Instance x = { 0, 1 };
+    SECTION("ADDITIVE, alpha = 1")
+    {
+        // In instances, with a = 1. Counts: n(c) = 3, 2.
+        // Superparent x0, x0 = 0:  n(c, x0=0) = 2, 1;  n(c, x0=0, x1=1) = 1, 0
+        //   P(c)               = (3+1)/(5+2) = 4/7       (2+1)/(5+2) = 3/7
+        //   P(x0=0 | c)        = (2+1)/(3+2) = 3/5       (1+1)/(2+2) = 1/2
+        //   P(x1=1 | c, x0=0)  = (1+1)/(2+4) = 1/3       (0+1)/(1+4) = 1/5
+        //   joint              = 4/35                    3/70
+        //   posterior          = 8/11                    3/11
+        SPnDE sp0({ 0 }, Estimate::ADDITIVE, 1.0);
+        sp0.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(exp_all(sp0.logJoint(x)), { 4.0 / 35, 3.0 / 70 }, HAND);
+        requireDistribution(sp0.posterior(x), { 8.0 / 11, 3.0 / 11 }, HAND);
+        // Superparent x1, x1 = 1:  n(c, x1=1) = 2, 0;  n(c, x1=1, x0=0) = 1, 0
+        //   P(x1=1 | c)        = (2+1)/(3+4) = 3/7       (0+1)/(2+4) = 1/6
+        //   P(x0=0 | c, x1=1)  = (1+1)/(2+2) = 1/2       (0+1)/(0+2) = 1/2
+        //   joint              = 4/7 3/7 1/2 = 6/49      3/7 1/6 1/2 = 1/28
+        //   posterior          = 24/31                   7/31
+        SPnDE sp1({ 1 }, Estimate::ADDITIVE, 1.0);
+        sp1.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(exp_all(sp1.logJoint(x)), { 6.0 / 49, 1.0 / 28 }, HAND);
+        requireDistribution(sp1.posterior(x), { 24.0 / 31, 7.0 / 31 }, HAND);
+    }
+    SECTION("ADDITIVE, alpha = 1/2")
+    {
+        // Superparent x0, with a = 1/2:
+        //   P(c)               = (3+1/2)/(5+1) = 7/12      (2+1/2)/(5+1) = 5/12
+        //   P(x0=0 | c)        = (2+1/2)/(3+1) = 5/8       (1+1/2)/(2+1) = 1/2
+        //   P(x1=1 | c, x0=0)  = (1+1/2)/(2+2) = 3/8       (0+1/2)/(1+2) = 1/6
+        //   joint              = 35/256                    5/144
+        SPnDE sp0({ 0 }, Estimate::ADDITIVE, 0.5);
+        sp0.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(exp_all(sp0.logJoint(x)), { 35.0 / 256, 5.0 / 144 }, HAND);
+        requireDistribution(sp0.posterior(x), { 63.0 / 79, 16.0 / 79 }, HAND);
+    }
+    SECTION("M_ESTIMATE, m = 1")
+    {
+        // The root is the joint of class and superparent, as in Webb and in Weka.
+        // Superparent x0, x0 = 0:
+        //   P(c, x0=0)         = (2+1/(2*2))/(5+1) = 3/8     (1+1/4)/6 = 5/24
+        //   P(x1=1 | c, x0=0)  = (1+1/4)/(2+1) = 5/12        (0+1/4)/(1+1) = 1/8
+        //   joint              = 5/32                        5/192
+        //   posterior          = 6/7                         1/7
+        SPnDE sp0({ 0 }, Estimate::M_ESTIMATE, 1.0);
+        sp0.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(exp_all(sp0.logJoint(x)), { 5.0 / 32, 5.0 / 192 }, HAND);
+        requireDistribution(sp0.posterior(x), { 6.0 / 7, 1.0 / 7 }, HAND);
+        // Superparent x1, x1 = 1:
+        //   P(c, x1=1)         = (2+1/(2*4))/(5+1) = 17/48   (0+1/8)/6 = 1/48
+        //   P(x0=0 | c, x1=1)  = (1+1/2)/(2+1) = 1/2         (0+1/2)/(0+1) = 1/2
+        //   joint              = 17/96                       1/96
+        //   posterior          = 17/18                       1/18
+        SPnDE sp1({ 1 }, Estimate::M_ESTIMATE, 1.0);
+        sp1.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(exp_all(sp1.logJoint(x)), { 17.0 / 96, 1.0 / 96 }, HAND);
+        requireDistribution(sp1.posterior(x), { 17.0 / 18, 1.0 / 18 }, HAND);
+    }
+    SECTION("M_ESTIMATE, m = 2")
+    {
+        //   P(c, x0=0)         = (2+2/4)/(5+2) = 5/14        (1+2/4)/7 = 3/14
+        //   P(x1=1 | c, x0=0)  = (1+2/4)/(2+2) = 3/8         (0+2/4)/(1+2) = 1/6
+        //   joint              = 15/112                      1/28
+        SPnDE sp0({ 0 }, Estimate::M_ESTIMATE, 2.0);
+        sp0.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(exp_all(sp0.logJoint(x)), { 15.0 / 112, 1.0 / 28 }, HAND);
+        requireDistribution(sp0.posterior(x), { 15.0 / 19, 4.0 / 19 }, HAND);
+    }
+    SECTION("A value never seen in train")
+    {
+        // x = (0, 3). Superparent x0:
+        //   ADDITIVE    P(x1=3 | c, x0=0) = (0+1)/(2+4) = 1/6,  (0+1)/(1+4) = 1/5
+        //               joint = 4/7 3/5 1/6 = 2/35,  3/7 1/2 1/5 = 3/70;  posterior 4/7, 3/7
+        //   M_ESTIMATE  P(x1=3 | c, x0=0) = (0+1/4)/(2+1) = 1/12,  (0+1/4)/(1+1) = 1/8
+        //               joint = 3/8 1/12 = 1/32,  5/24 1/8 = 5/192;  posterior 6/11, 5/11
+        const Instance unseen = { 0, 3 };
+        SPnDE additive({ 0 }, Estimate::ADDITIVE, 1.0);
+        additive.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(additive.posterior(unseen), { 4.0 / 7, 3.0 / 7 }, HAND);
+        SPnDE mEstimate({ 0 }, Estimate::M_ESTIMATE, 1.0);
+        mEstimate.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(mEstimate.posterior(unseen), { 6.0 / 11, 5.0 / 11 }, HAND);
+        // Superparent x1 = 3, never seen: with the m-estimate both classes get the
+        // same joint, (0+1/8)/6 (0+1/2)/(0+1) = 1/96
+        SPnDE sp1({ 1 }, Estimate::M_ESTIMATE, 1.0);
+        sp1.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(exp_all(sp1.logJoint(unseen)), { 1.0 / 96, 1.0 / 96 }, HAND);
+        REQUIRE(sp1.parentsFrequency(unseen) == 0);
+        REQUIRE(additive.parentsFrequency(unseen) == 3);
+    }
+}
+
+TEST_CASE("Oracle: weights", "[Oracle]")
+{
+    const Instance x = { 0, 1 };
+    SECTION("By hand, with weights that are not uniform")
+    {
+        // Weights 1/8, 2/8, 1/8, 1/8, 3/8: W = 1 and N = 5, so one instance of
+        // pseudocount is 1/5. Sums of weights: n(c) = 1/2, 1/2; superparent x0 = 0:
+        // n(c, x0=0) = 3/8, 3/8;  n(c, x0=0, x1=1) = 2/8, 0.
+        //   ADDITIVE, alpha = 1 (a = 1/5)
+        //     P(c)              = (1/2+1/5)/(1+2/5) = 1/2            1/2
+        //     P(x0=0 | c)       = (3/8+1/5)/(1/2+2/5) = 23/36        23/36
+        //     P(x1=1 | c, x0=0) = (1/4+1/5)/(3/8+4/5) = 18/47        (1/5)/(3/8+4/5) = 8/47
+        //     joint             = 23/188                             23/423
+        //     posterior         = 9/13                               4/13
+        //   M_ESTIMATE, m = 1 (M = 1/5)
+        //     P(c, x0=0)        = (3/8+(1/5)/4)/(1+1/5) = 17/48      17/48
+        //     P(x1=1 | c, x0=0) = (1/4+(1/5)/4)/(3/8+1/5) = 12/23    ((1/5)/4)/(3/8+1/5) = 2/23
+        //     joint             = 17/92                              17/552
+        //     posterior         = 6/7                                1/7
+        const std::vector<double> weights = { 1.0 / 8, 2.0 / 8, 1.0 / 8, 1.0 / 8, 3.0 / 8 };
+        SPnDE additive({ 0 }, Estimate::ADDITIVE, 1.0);
+        additive.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, weights);
+        requireDistribution(exp_all(additive.logJoint(x)), { 23.0 / 188, 23.0 / 423 }, HAND);
+        requireDistribution(additive.posterior(x), { 9.0 / 13, 4.0 / 13 }, HAND);
+        SPnDE mEstimate({ 0 }, Estimate::M_ESTIMATE, 1.0);
+        mEstimate.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, weights);
+        requireDistribution(exp_all(mEstimate.logJoint(x)), { 17.0 / 92, 17.0 / 552 }, HAND);
+        requireDistribution(mEstimate.posterior(x), { 6.0 / 7, 1.0 / 7 }, HAND);
+    }
+    SECTION("The result does not depend on what the weights add up to")
+    {
+        auto estimate = GENERATE(Estimate::ADDITIVE, Estimate::M_ESTIMATE);
+        const std::vector<double> base = { 1.0 / 8, 2.0 / 8, 1.0 / 8, 1.0 / 8, 3.0 / 8 };
+        SPnDE reference({ 0 }, estimate, 1.0);
+        reference.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, base);
+        for (double factor : { 5.0, 8.0, 1000.0 }) {
+            std::vector<double> scaled = base;
+            for (auto& w : scaled) {
+                w *= factor;
+            }
+            SPnDE other({ 0 }, estimate, 1.0);
+            other.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, scaled);
+            requireDistribution(exp_all(other.logJoint(x)), exp_all(reference.logJoint(x)), HAND);
+        }
+        // Without weights every instance weighs 1/N: the same as all of them weighing 1
+        SPnDE uniform({ 0 }, estimate, 1.0), units({ 0 }, estimate, 1.0);
+        uniform.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        units.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, std::vector<double>(HAND_X.size(), 1.0));
+        requireDistribution(exp_all(units.logJoint(x)), exp_all(uniform.logJoint(x)), HAND);
+    }
+}
+
+TEST_CASE("Oracle: AODE computed by hand", "[Oracle]")
+{
+    const Instance x = { 0, 1 };
+    SECTION("Sum of joints (Webb)")
+    {
+        // ADDITIVE:    4/35 + 6/49 = 58/245,   3/70 + 1/28 = 11/140   ->  232/309, 77/309
+        AnDE additive(1, Aggregation::JOINT, Estimate::ADDITIVE, 1.0, 0);
+        additive.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(additive.posterior(x), { 232.0 / 309, 77.0 / 309 }, HAND);
+        // M_ESTIMATE:  5/32 + 17/96 = 1/3,     5/192 + 1/96 = 7/192   ->  64/71, 7/71
+        AnDE mEstimate(1, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 0);
+        mEstimate.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(mEstimate.posterior(x), { 64.0 / 71, 7.0 / 71 }, HAND);
+        REQUIRE(mEstimate.predict(x) == 0);
+    }
+    SECTION("Mean of posteriors (BayesNet 1.5.1)")
+    {
+        // ADDITIVE:    (8/11 + 24/31)/2 = 256/341,   (3/11 + 7/31)/2 = 85/341
+        AnDE additive(1, Aggregation::POSTERIOR, Estimate::ADDITIVE, 1.0, 0);
+        additive.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(additive.posterior(x), { 256.0 / 341, 85.0 / 341 }, HAND);
+        // M_ESTIMATE:  (6/7 + 17/18)/2 = 227/252,    (1/7 + 1/18)/2 = 25/252
+        AnDE mEstimate(1, Aggregation::POSTERIOR, Estimate::M_ESTIMATE, 1.0, 0);
+        mEstimate.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(mEstimate.posterior(x), { 227.0 / 252, 25.0 / 252 }, HAND);
+    }
+    SECTION("Frequency limit and what is done when no superparent passes it")
+    {
+        const Instance unseen = { 0, 3 }; // x0 = 0 is in 3 instances and x1 = 3 in none
+        // F = 1: only x0 is a valid superparent, so AODE is that SPODE
+        AnDE additive(1, Aggregation::JOINT, Estimate::ADDITIVE, 1.0, 1);
+        additive.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        REQUIRE(additive.validModels(unseen).size() == 1);
+        REQUIRE(additive.orderUsed(unseen) == 1);
+        requireDistribution(additive.posterior(unseen), { 4.0 / 7, 3.0 / 7 }, HAND);
+        AnDE mEstimate(1, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 1);
+        mEstimate.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(mEstimate.posterior(unseen), { 6.0 / 11, 5.0 / 11 }, HAND);
+        // F = 0: both take part. M_ESTIMATE: 1/32 + 1/96 = 1/24,  5/192 + 1/96 = 7/192  ->  8/15, 7/15
+        AnDE all(1, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 0);
+        all.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        REQUIRE(all.validModels(unseen).size() == 2);
+        requireDistribution(all.posterior(unseen), { 8.0 / 15, 7.0 / 15 }, HAND);
+        // F = 4: no superparent is valid and the answer is naive Bayes
+        //   M_ESTIMATE  P(c) = (3+1/2)/6 = 7/12, (2+1/2)/6 = 5/12
+        //               P(x0=0 | c) = (2+1/2)/(3+1) = 5/8, (1+1/2)/(2+1) = 1/2
+        //               P(x1=3 | c) = (0+1/4)/(3+1) = 1/16, (0+1/4)/(2+1) = 1/12
+        //               joint = 35/1536, 5/288   ->   21/37, 16/37
+        //   ADDITIVE    P(c) = 4/7, 3/7;  P(x0=0 | c) = 3/5, 1/2;  P(x1=3 | c) = (0+1)/(3+4) = 1/7, (0+1)/(2+4) = 1/6
+        //               joint = 12/245, 1/28   ->   48/83, 35/83
+        AnDE limitM(1, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 4);
+        limitM.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        REQUIRE(limitM.validModels(unseen).empty());
+        REQUIRE(limitM.orderUsed(unseen) == 0);
+        requireDistribution(limitM.posterior(unseen), { 21.0 / 37, 16.0 / 37 }, HAND);
+        AnDE limitAdditive(1, Aggregation::JOINT, Estimate::ADDITIVE, 1.0, 4);
+        limitAdditive.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        requireDistribution(limitAdditive.posterior(unseen), { 48.0 / 83, 35.0 / 83 }, HAND);
+        // A2DE with two features has one pair, (x0, x1) = (0, 3), never seen: with
+        // F = 1 it falls back to AODE, which has x0 left
+        AnDE a2de(2, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 1);
+        a2de.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        REQUIRE(a2de.orderUsed(unseen) == 1);
+        requireDistribution(a2de.posterior(unseen), { 6.0 / 11, 5.0 / 11 }, HAND);
+    }
+}
+
+TEST_CASE("Oracle: properties of the algorithm", "[Oracle]")
+{
+    auto fold = load_fold("glass");
+    auto estimate = GENERATE(Estimate::ADDITIVE, Estimate::M_ESTIMATE);
+    auto aggregation = GENERATE(Aggregation::JOINT, Aggregation::POSTERIOR);
+    const int order = GENERATE(1, 2);
+    AnDE model(order, aggregation, estimate, 1.0, 0);
+    model.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+    SECTION("The probabilities add up to 1")
+    {
+        for (const auto& x : fold.X_test) {
+            double total = 0.0;
+            for (double p : model.posterior(x)) {
+                REQUIRE(p >= 0.0);
+                total += p;
+            }
+            REQUIRE_THAT(total, WithinAbs(1.0, HAND));
+        }
+    }
+    SECTION("The order of the instances does not matter")
+    {
+        auto X = fold.X_train;
+        auto y = fold.y_train;
+        std::reverse(X.begin(), X.end());
+        std::reverse(y.begin(), y.end());
+        AnDE reversed(order, aggregation, estimate, 1.0, 0);
+        reversed.fit(X, y, fold.cardinality, fold.numClasses);
+        for (const auto& x : fold.X_test) {
+            requireDistribution(reversed.posterior(x), model.posterior(x), HAND);
+        }
+    }
+    SECTION("The order of the features does not matter")
+    {
+        const size_t n = fold.cardinality.size();
+        auto reverse_features = [n](const std::vector<Instance>& X) {
+            auto result = X;
+            for (auto& x : result) {
+                std::reverse(x.begin(), x.end());
+            }
+            return result;
+        };
+        auto cardinality = fold.cardinality;
+        std::reverse(cardinality.begin(), cardinality.end());
+        AnDE reversed(order, aggregation, estimate, 1.0, 0);
+        reversed.fit(reverse_features(fold.X_train), fold.y_train, cardinality, fold.numClasses);
+        const auto X_test = reverse_features(fold.X_test);
+        for (size_t i = 0; i < X_test.size(); ++i) {
+            requireDistribution(reversed.posterior(X_test[i]), model.posterior(fold.X_test[i]), HAND);
+        }
+    }
+}
+
+TEST_CASE("Oracle: with two features A2DE is its only SP2DE", "[Oracle]")
+{
+    auto estimate = GENERATE(Estimate::ADDITIVE, Estimate::M_ESTIMATE);
+    auto aggregation = GENERATE(Aggregation::JOINT, Aggregation::POSTERIOR);
+    AnDE a2de(2, aggregation, estimate, 1.0, 0);
+    a2de.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+    SPnDE sp2de({ 0, 1 }, estimate, 1.0);
+    sp2de.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+    REQUIRE(a2de.models().size() == 1);
+    for (const Instance& x : std::vector<Instance>{ {0, 0}, {0, 1}, {1, 2}, {1, 3} }) {
+        requireDistribution(a2de.posterior(x), sp2de.posterior(x), HAND);
+    }
+}
+
+TEST_CASE("Oracle: the same answers as the A1DE and the A2DE of Weka", "[Oracle]")
+{
+    // Weka with its default options (-F 1 -M 1.0) is the m-estimate with m = 1,
+    // the sum of joints and the frequency limit 1.
+    SECTION("A1DE")
+    {
+        std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders", "spambase");
+        auto fold = load_fold(dataset);
+        REQUIRE(fold.weka.at("a1de").at("options").get<std::string>() == "-F 1 -M 1.0");
+        AnDE aode(1, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 1);
+        aode.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+        auto result = compare_with_weka(fold, "a1de", [&](size_t i) { return aode.posterior(fold.X_test[i]); });
+        INFO("Dataset: " << dataset << " largest difference: " << result.maxDifference);
+        REQUIRE(result.differentPredictions == 0);
+        REQUIRE(result.maxDifference <= WEKA);
+    }
+    SECTION("A2DE")
+    {
+        // Not spambase: its 1,596 pairs take minutes with the maps of the oracle
+        std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders");
+        auto fold = load_fold(dataset);
+        REQUIRE(fold.weka.at("a2de").at("options").get<std::string>() == "-F 1 -M 1.0");
+        AnDE a2de(2, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 1);
+        a2de.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+        auto result = compare_with_weka(fold, "a2de", [&](size_t i) { return a2de.posterior(fold.X_test[i]); });
+        INFO("Dataset: " << dataset << " largest difference: " << result.maxDifference);
+        REQUIRE(result.differentPredictions == 0);
+        REQUIRE(result.maxDifference <= WEKA);
+    }
+}
+
+TEST_CASE("Oracle: the engines of 1.5.1 with the ORIGINAL smoothing", "[Oracle]")
+{
+    // With weights 1/N the ORIGINAL smoothing of 1.5.1 adds one instance to every
+    // cell: ADDITIVE with alpha = 1. XA1DE is not here: in 1.5.1 it trains with
+    // weights 1, which no value of alpha reproduces.
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
+    auto fold = load_fold(dataset);
+    auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+    const auto smoothing = bayesnet::Smoothing_t::ORIGINAL;
+    SECTION("XSpode is a SPODE")
+    {
+        const int parent = GENERATE(0, 2);
+        bayesnet::XSpode clf(parent);
+        clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, smoothing);
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        auto proba = clf.predict_proba(X_test);
+        SPnDE oracle({ parent }, Estimate::ADDITIVE, 1.0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("XSp2de is a SP2DE")
+    {
+        bayesnet::XSp2de clf(0, 2);
+        clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, smoothing);
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        auto proba = clf.predict_proba(X_test);
+        SPnDE oracle({ 0, 2 }, Estimate::ADDITIVE, 1.0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("XA2DE is the mean of the posteriors of every SP2DE")
+    {
+        bayesnet::XA2DE clf;
+        clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, smoothing);
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        auto proba = clf.predict_proba(X_test);
+        AnDE oracle(2, Aggregation::POSTERIOR, Estimate::ADDITIVE, 1.0, 0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+}
+
+// Not a test: writes the folds that tests/weka/generate.sh gives to Weka. It is
+// hidden, so it only runs when asked for by name, with the folder in
+// WEKA_DUMP_DIR.
+TEST_CASE("Dump the folds for Weka", "[.WekaDump]")
+{
+    const char* folder = std::getenv("WEKA_DUMP_DIR");
+    REQUIRE(folder != nullptr);
+    for (const std::string dataset : { "iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders", "spambase" }) {
+        auto raw = RawDatasets(dataset, true);
+        const int64_t n = raw.X_train.size(0);
+        json fold;
+        fold["dataset"] = dataset;
+        fold["origin"] = "tests/data/" + dataset + ".arff, discretized with mdlp on the whole dataset by RawDatasets; train and test are "
+            "fold 0 of folding::StratifiedKFold(5, y, 271)";
+        fold["encoding"] = "one string per feature; the value of an instance is its character minus '0'";
+        fold["features"] = raw.features;
+        fold["classes"] = raw.classNumStates;
+        auto cardinalities = json::array();
+        for (const auto& feature : raw.features) {
+            REQUIRE(raw.states.at(feature).size() <= MAX_CARDINALITY);
+            cardinalities.push_back(raw.states.at(feature).size());
+        }
+        REQUIRE(raw.classNumStates <= MAX_CARDINALITY);
+        fold["cardinalities"] = cardinalities;
+        const std::vector<std::tuple<std::string, torch::Tensor, torch::Tensor>> parts = { { "train", raw.X_train, raw.y_train },
+            { "test", raw.X_test, raw.y_test } };
+        for (const auto& [part, X, y] : parts) {
+            auto columns = json::array();
+            for (int64_t f = 0; f < n; ++f) {
+                columns.push_back(encode(X[f]));
+            }
+            fold[part]["X"] = columns;
+            fold[part]["y"] = encode(y);
+            // The same data in ARFF, with every value declared, for Weka
+            std::ofstream arff(std::string(folder) + "/" + dataset + "_" + part + ".arff");
+            arff << "@relation " << dataset << "_" << part << "\n";
+            for (int64_t f = 0; f < n; ++f) {
+                arff << "@attribute a" << f << " {";
+                for (size_t v = 0; v < cardinalities[f].get<size_t>(); ++v) {
+                    arff << (v ? "," : "") << v;
+                }
+                arff << "}\n";
+            }
+            arff << "@attribute class {";
+            for (int v = 0; v < raw.classNumStates; ++v) {
+                arff << (v ? "," : "") << v;
+            }
+            arff << "}\n@data\n";
+            auto Xi = X.to(torch::kInt32);
+            auto yi = y.to(torch::kInt32);
+            for (int64_t i = 0; i < Xi.size(1); ++i) {
+                for (int64_t f = 0; f < n; ++f) {
+                    arff << Xi[f][i].item<int>() << ",";
+                }
+                arff << yi[i].item<int>() << "\n";
+            }
+        }
+        std::ofstream(std::string(folder) + "/" + dataset + ".json") << fold.dump();
+    }
+}

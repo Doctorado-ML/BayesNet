@@ -32,6 +32,7 @@ endif (CMAKE_BUILD_TYPE STREQUAL "Debug")
 option(ENABLE_TESTING "Unit testing build"                       OFF)
 option(ENABLE_BENCHMARK "Build the performance profilers"        OFF)
 option(ENABLE_COVERAGE "Instrument the tests for gcov/lcov"      OFF)
+option(ENABLE_SANITIZERS "Build the tests with ASan and UBSan"   OFF)
     
 find_package(Torch CONFIG REQUIRED)
 if(NOT TARGET torch::torch)
@@ -98,6 +99,14 @@ if (ENABLE_TESTING)
             set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fprofile-filter-files=${CMAKE_SOURCE_DIR}/bayesnet/")
         endif()
     endif (ENABLE_COVERAGE)
+    # AddressSanitizer and UndefinedBehaviorSanitizer, in a build of their own
+    # (`make test-asan`). Only the code compiled here is instrumented: libtorch
+    # and the other dependencies are the binaries of the Conan cache.
+    if (ENABLE_SANITIZERS)
+        MESSAGE(STATUS "Sanitizers enabled (address, undefined)")
+        set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined")
+        add_link_options(-fsanitize=address,undefined)
+    endif (ENABLE_SANITIZERS)
     find_package(Catch2 CONFIG REQUIRED)
     find_package(arff-files CONFIG REQUIRED)
     enable_testing()
