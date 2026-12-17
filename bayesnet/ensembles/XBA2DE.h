@@ -18,7 +18,7 @@ namespace bayesnet {
         std::vector<std::string> graph(const std::string& title = "XBA2DE") const override;
         std::string getVersion() override { return version; };
     protected:
-        void trainModel(const torch::Tensor& weights, const Smoothing_t smoothing) override;
+        void trainModel(const torch::Tensor& weights, const Smoothing& smoothing) override;
     private:
         // Pair-ranking criterion knob (joint relevance). beta=1 joint relevance
         // (default), beta=0 marginal-relevance sum, beta large pure synergy.

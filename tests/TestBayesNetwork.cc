@@ -681,7 +681,7 @@ TEST_CASE("Test Smoothing A", "[Network]")
     //
     // Laplace
     //
-    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing_t::LAPLACE);
+    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing::additive(C.size()));
     auto cpt_c_laplace = net.getNodes().at("C")->getCPT();
     REQUIRE(cpt_c_laplace.size(0) == 3);
     auto laplace_c = std::vector<float>({ 0.3846, 0.3077, 0.3077 });
@@ -700,7 +700,7 @@ TEST_CASE("Test Smoothing A", "[Network]")
     //
     // Cestnik
     //
-    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing_t::CESTNIK);
+    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing::mEstimate(C.size()));
     auto cpt_c_cestnik = net.getNodes().at("C")->getCPT();
     REQUIRE(cpt_c_cestnik.size(0) == 3);
     auto cestnik_c = std::vector<float>({ 0.3939, 0.3030, 0.3030 });
@@ -744,7 +744,7 @@ TEST_CASE("Test Smoothing B", "[Network]")
     auto weights = std::vector<double>(C.size(), 1);
     // See https://www.overleaf.com/read/tfnhpfysfkfx#2d576c example for calculations
     INFO("Test Smoothing B - Laplace");
-    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing_t::LAPLACE);
+    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::additive(C.size()));
     auto laplace_values = std::vector<std::vector<float>>({ {0.377418, 0.622582}, {0.217821, 0.782179} });
     auto laplace_score = net.predict_proba({ {0, 1}, {1, 2}, {2, 3} });
     for (auto i = 0; i < 2; ++i) {
@@ -753,7 +753,7 @@ TEST_CASE("Test Smoothing B", "[Network]")
         }
     }
     INFO("Test Smoothing B - Original");
-    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing_t::ORIGINAL);
+    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::additive());
     auto original_values = std::vector<std::vector<float>>({ {0.344769, 0.655231}, {0.0421263, 0.957874} });
     auto original_score = net.predict_proba({ {0, 1}, {1, 2}, {2, 3} });
     for (auto i = 0; i < 2; ++i) {
@@ -762,7 +762,7 @@ TEST_CASE("Test Smoothing B", "[Network]")
         }
     }
     INFO("Test Smoothing B - Cestnik");
-    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing_t::CESTNIK);
+    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::mEstimate(C.size()));
     auto cestnik_values = std::vector<std::vector<float>>({ {0.353422, 0.646578}, {0.12364, 0.87636} });
     auto cestnik_score = net.predict_proba({ {0, 1}, {1, 2}, {2, 3} });
     for (auto i = 0; i < 2; ++i) {
@@ -771,7 +771,7 @@ TEST_CASE("Test Smoothing B", "[Network]")
         }
     }
     INFO("Test Smoothing B - No smoothing");
-    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing_t::NONE);
+    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::none());
     auto nosmooth_values = std::vector<std::vector<float>>({ {0.342465753, 0.65753424}, {0.0, 1.0} });
     auto nosmooth_score = net.predict_proba({ {0, 1}, {1, 2}, {2, 3} });
     for (auto i = 0; i < 2; ++i) {

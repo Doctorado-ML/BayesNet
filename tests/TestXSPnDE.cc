@@ -117,13 +117,13 @@ TEST_CASE("Check different smoothing", "[XSP2DE]")
   auto raw = RawDatasets("iris", true);
 
   auto clf = bayesnet::XSp2de(0, 1);
-  clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::ORIGINAL);
+  clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing::additive());
   auto clf2 = bayesnet::XSp2de(0, 1);
-  clf2.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::LAPLACE);
+  clf2.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing::additive(raw.nSamples));
   auto clf3 = bayesnet::XSp2de(0, 1);
-  clf3.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::NONE);
+  clf3.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing::none());
   auto clf4 = bayesnet::XSp2de(0, 1);
-  clf4.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::CESTNIK);
+  clf4.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing::mEstimate(raw.nSamples));
   auto score = clf.score(raw.X_test, raw.y_test);
   auto score2 = clf2.score(raw.X_test, raw.y_test);
   auto score3 = clf3.score(raw.X_test, raw.y_test);
@@ -144,7 +144,7 @@ TEST_CASE("Check rest", "[XSP2DE]")
   auto raw = RawDatasets("iris", true);
   auto clf = bayesnet::XSp2de(0, 1);
   REQUIRE_THROWS_AS(clf.predict_proba(std::vector<int>({1,2,3,4})), std::logic_error);
-  clf.fitx(raw.Xt, raw.yt, raw.weights, bayesnet::Smoothing_t::ORIGINAL);
+  clf.fitx(raw.Xt, raw.yt, raw.weights, bayesnet::Smoothing::additive());
   std::cerr << "GOLDEN[rest] score=" << clf.score(raw.Xv, raw.yv) << " predict=" << clf.predict({1,2,2,2}) << std::endl;
   REQUIRE(clf.getNFeatures() == 4);
   REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.973333359f).epsilon(raw.epsilon));

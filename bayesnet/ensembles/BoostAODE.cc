@@ -19,7 +19,7 @@ namespace bayesnet {
     BoostAODE::BoostAODE(bool predict_voting) : Boost(predict_voting)
     {
     }
-    std::vector<int> BoostAODE::initializeModels(const Smoothing_t smoothing)
+    std::vector<int> BoostAODE::initializeModels(const Smoothing& smoothing)
     {
         torch::Tensor weights_ = torch::full({ m }, 1.0 / m, torch::kFloat64);
         std::vector<int> featuresSelected = featureSelection(weights_);
@@ -33,7 +33,7 @@ namespace bayesnet {
         notes.push_back("Used features in initialization: " + std::to_string(featuresSelected.size()) + " of " + std::to_string(features.size()) + " with " + select_features_algorithm);
         return featuresSelected;
     }
-    void BoostAODE::trainModel(const torch::Tensor& weights, const Smoothing_t smoothing)
+    void BoostAODE::trainModel(const torch::Tensor& weights, const Smoothing& smoothing)
     {
         //
         // Logging setup

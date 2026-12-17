@@ -295,7 +295,7 @@ static json runTAN(const Dataset& ds, int folds, int seed, int reps)
 
             bayesnet::TAN clf;
             auto start = clk::now();
-            clf.fit(disc.Xtrain, ytrain, ds.features, ds.className, disc.states, bayesnet::Smoothing_t::ORIGINAL);
+            clf.fit(disc.Xtrain, ytrain, ds.features, ds.className, disc.states, bayesnet::Smoothing::additive());
             fit_ms += ms_since(start);
 
             start = clk::now();
@@ -385,7 +385,7 @@ static json runTANLd(const Dataset& ds, int folds, int seed, int reps)
             auto fold_states = base_states;
             bayesnet::TANLd clf;
             auto start = clk::now();
-            clf.fit(X_train, y_train, ds.features, ds.className, fold_states, bayesnet::Smoothing_t::ORIGINAL);
+            clf.fit(X_train, y_train, ds.features, ds.className, fold_states, bayesnet::Smoothing::additive());
             fit_ms += ms_since(start);
 
             start = clk::now();

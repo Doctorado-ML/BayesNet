@@ -17,9 +17,9 @@ namespace bayesnet {
         virtual ~BoostA2DE() = default;
         std::vector<std::string> graph(const std::string& title = "BoostA2DE") const override;
     protected:
-        void trainModel(const torch::Tensor& weights, const Smoothing_t smoothing) override;
+        void trainModel(const torch::Tensor& weights, const Smoothing& smoothing) override;
     private:
-        std::vector<int> initializeModels(const Smoothing_t smoothing);
+        std::vector<int> initializeModels(const Smoothing& smoothing);
     };
 }
 #endif

@@ -44,7 +44,7 @@ namespace bayesnet {
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
     protected:
         void buildModel(const torch::Tensor& weights) override {};
-        void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing_t smoothing) override;
+        void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
         bool debug = false;
         Xaode2de aode_;
         torch::Tensor weights_;

@@ -37,7 +37,7 @@ namespace bayesnet {
     Classifier::setHyperparameters(hyperparameters);
   }
 
-  void XSpode::fitx(torch::Tensor & X, torch::Tensor& y, torch::Tensor& weights_, const Smoothing_t smoothing)
+  void XSpode::fitx(torch::Tensor & X, torch::Tensor& y, torch::Tensor& weights_, const Smoothing& smoothing)
   {
     m = X.size(1);
     n = X.size(0);
@@ -105,7 +105,7 @@ namespace bayesnet {
   //
   // --------------------------------------
   void XSpode::trainModel(const torch::Tensor& weights,
-    const bayesnet::Smoothing_t smoothing)
+    const bayesnet::Smoothing& smoothing)
   {
     // Accumulate raw counts. Read through raw accessors: indexing the tensor
     // per value (dataset[f][i].item<int>()) costs an ATen dispatch each time,
@@ -122,10 +122,8 @@ namespace bayesnet {
       instance[nFeatures_] = dataData[nFeatures_][i];
       addSample(instance, weightsData[i]);
     }
-    // Store the smoothing strategy; the per-cell pseudocount is derived per table
-    // from its cardinality (see smoothingPseudocount), which is what makes CESTNIK
-    // a proper m-estimate rather than a single constant (previously CESTNIK fell
-    // through to no smoothing).
+    // Store the smoothing; the per-cell pseudocount is derived per table from
+    // its cardinality (see smoothingPseudocount).
     smoothing_ = smoothing;
     // Convert raw counts to probabilities
     computeProbabilities();
@@ -168,23 +166,13 @@ namespace bayesnet {
   // --------------------------------------
   // smoothingPseudocount
   // --------------------------------------
-  // Per-cell pseudocount for an additive-smoothed table  P = (count + a)/(N + a*K),
-  // with K = `cardinality` states of the distributed variable.
-  //   ORIGINAL : a = 1/m       LAPLACE : a = 1
-  //   CESTNIK  : a = 1/K       (m-estimate, m=1, uniform prior)
-  //   otherwise: a = 0         (no smoothing)
+  // Per-cell pseudocount for a smoothed table  P = (count + a)/(N + a*K),
+  // with K = `cardinality` states of the distributed variable. The formula
+  // is in bayesnet::Smoothing.
   double XSpode::smoothingPseudocount(int cardinality) const
   {
-    switch (smoothing_) {
-      case bayesnet::Smoothing_t::ORIGINAL:
-        return (m > 0) ? 1.0 / m : 0.0;
-      case bayesnet::Smoothing_t::LAPLACE:
-        return 1.0;
-      case bayesnet::Smoothing_t::CESTNIK:
-        return (cardinality > 0) ? 1.0 / cardinality : 0.0;
-      default:
-        return 0.0; // no smoothing
-    }
+    // The pseudocount still assumes weights that add up to 1
+    return smoothing_.cell(cardinality, 1.0, static_cast<double>(m));
   }
 
   // --------------------------------------

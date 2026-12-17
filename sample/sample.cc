@@ -168,12 +168,12 @@ int main(int argc, char* argv[])
     if (is_local_discretization_model(model_name)) {
         // Ld models take continuous tensors directly and discretize internally
         auto data = load_arff(file_name);
-        clf->fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing_t::ORIGINAL);
+        clf->fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing::additive());
         score = clf->score(data.X, data.y);
     } else {
         // Discrete classifiers need the dataset to be discretized beforehand
         auto data = discretize_arff(file_name);
-        clf->fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing_t::ORIGINAL);
+        clf->fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing::additive());
         score = clf->score(data.X, data.y);
     }
 

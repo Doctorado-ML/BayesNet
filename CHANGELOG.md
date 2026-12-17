@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: `fit` takes a `bayesnet::Smoothing` object instead of the `Smoothing_t` enumeration** (step 1.1 of the 2.0.0 development). `Smoothing` is a concrete class that is passed by value: it carries the kind of smoothing and its parameter, and it holds the formula. The `fit` signatures keep the same number of arguments; only the type of the last one changes.
+  - `Smoothing::additive(alpha = 1)` adds `alpha` instances to every cell of a table; `Smoothing::mEstimate(m = 1)` adds `m` instances to a table, shared among its cells; `Smoothing::none()` is `additive(0)`. `Smoothing::fromString(kind, value)` builds it from `ADDITIVE`, `M_ESTIMATE` or `NONE`, for Platform and PyClassifiers. A default constructed `Smoothing` is `additive(1)`. Negative, infinite or NaN values throw `std::invalid_argument`.
+  - `cell(cardinality, W, N)` gives the pseudocount of a cell and `total(cardinality, W, N)` the mass added to the denominator, with `W` the sum of the weights and `N` the number of instances. `kind()`, `value()`, `toString()` and `jointRoot()` describe it.
+  - **`Smoothing_t` is removed**: code that uses `Smoothing_t::ORIGINAL`, `LAPLACE`, `CESTNIK` or `NONE` no longer compiles, and `fromString` with one of the old labels throws with what replaces it. `ORIGINAL` is `Smoothing::additive()`. `LAPLACE` and `CESTNIK` were, with weights that add up to 1, `additive(N)` and `mEstimate(N)`, with `N` the number of instances.
+  - **No result changes**: with `Smoothing::additive()` every model gives what it gave with `ORIGINAL`, and the golden regression net passes without regenerating any value. The formula was repeated in a `switch` in `Network`, `Xaode`, `Xaode2de`, `XSpode` and `XSp2de`; the five now ask the object. They still take the weights to add up to 1, as 1.5.1 did: the scale by the sum of the weights comes in the next steps.
+  - `XA1DE` with `mEstimate` smooths every table with its own cardinality. In 1.5.1 its engine had no case for `CESTNIK` and did not smooth at all, which on a dataset with empty cells (glass) ends in `Can't normalize array. Sum is NaN`. New test in `TestXA1DE.cc`.
+
 ### Tests
 
+- New `TestSmoothing.cc` (`[Smoothing]`), written before the class: `cell` and `total` against values computed by hand, the exact equivalents of the `LAPLACE` and `CESTNIK` of 1.5.1, the scale rule, degenerate tables, validation, `fromString` and its errors with the old labels. The existing tests that used `LAPLACE` and `CESTNIK` use those equivalents and keep their expected values.
 - **Golden regression net** (`TestGolden.cc`, `[Golden]`), the safety net of the 2.0.0 development. The 18 models are fitted on the datasets of `tests/data` and their hits, predictions, first rows of `predict_proba`, size counters, graph, notes and status are compared with reference values generated with 1.5.1 and stored in `tests/data/golden/`; the hyperparameters of the boosted ensembles and of `KDB`, `TAN`, `AODE`, `A2DE`, `XSP2DE` and `XA2DE` have their own entries. The net says that nothing has changed, not that a value is right.
   - The reference is the Linux x86-64 one. Another platform keeps, in `golden_<model>.<platform>.json`, only the entries that differ there.
   - `make golden` regenerates the files (`GOLDEN_MODEL=<model>` limits it to one model). Only when a change of behaviour is intended, in a commit of its own.

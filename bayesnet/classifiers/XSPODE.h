@@ -34,7 +34,7 @@ namespace bayesnet {
         int getClassNumStates() const override;
         std::vector<int>& getStates();
         std::vector<std::string> graph(const std::string& title) const override { return std::vector<std::string>({ title }); }
-        void fitx(torch::Tensor& X, torch::Tensor& y, torch::Tensor& weights_, const Smoothing_t smoothing);
+        void fitx(torch::Tensor& X, torch::Tensor& y, torch::Tensor& weights_, const Smoothing& smoothing);
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
 
         //
@@ -47,14 +47,13 @@ namespace bayesnet {
         float score(std::vector<std::vector<int>>& X, std::vector<int>& y) override;
     protected:
         void buildModel(const torch::Tensor& weights) override;
-        void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing_t smoothing) override;
+        void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
     private:
         void addSample(const std::vector<int>& instance, double weight);
         void computeProbabilities();
-        // Per-cell smoothing pseudocount for an additive-smoothed table whose
-        // distributed variable has `cardinality` states. ORIGINAL (1/m) and
-        // LAPLACE (1) ignore cardinality; CESTNIK is the m-estimate (m=1, uniform
-        // prior) => 1/cardinality.
+        // Per-cell smoothing pseudocount for a table whose distributed variable
+        // has `cardinality` states: ADDITIVE ignores the cardinality, M_ESTIMATE
+        // shares its mass among the cells.
         double smoothingPseudocount(int cardinality) const;
         int superParent_;
         int nFeatures_;
@@ -79,7 +78,7 @@ namespace bayesnet {
 
         // Smoothing strategy chosen at fit time; the actual per-cell pseudocount
         // is derived from it and the table cardinality (see smoothingPseudocount).
-        bayesnet::Smoothing_t smoothing_ = bayesnet::Smoothing_t::ORIGINAL;
+        bayesnet::Smoothing smoothing_;
         CountingSemaphore& semaphore_;
     };
 }

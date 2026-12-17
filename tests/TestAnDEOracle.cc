@@ -530,7 +530,7 @@ TEST_CASE("Oracle: the engines of 1.5.1 with the ORIGINAL smoothing", "[Oracle]"
     std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
     auto fold = load_fold(dataset);
     auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
-    const auto smoothing = bayesnet::Smoothing_t::ORIGINAL;
+    const auto smoothing = bayesnet::Smoothing::additive();
     SECTION("XSpode is a SPODE")
     {
         const int parent = GENERATE(0, 2);

@@ -108,7 +108,7 @@ TEMPLATE_TEST_CASE("A rejected first model is kept with significance 1", "[Boost
 {
     Random10 data;
     Probe<TestType> clf;
-    clf.fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing_t::ORIGINAL);
+    clf.fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing::additive());
     REQUIRE(clf.nModels() == 1);
     REQUIRE(clf.significances() == std::vector<double>{ 1.0 });
     REQUIRE(contains(clf.getNotes(), kFirstKept));
@@ -126,7 +126,7 @@ TEMPLATE_TEST_CASE("A rejected first block is kept with significance 1", "[Boost
     Random10 data;
     Probe<TestType> clf;
     clf.setHyperparameters({ { "block_update", true } });
-    clf.fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing_t::ORIGINAL);
+    clf.fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing::additive());
     REQUIRE(clf.nModels() == 1);
     REQUIRE(clf.significances() == std::vector<double>{ 1.0 });
     REQUIRE(contains(clf.getNotes(), kFirstBlockKept));
@@ -141,7 +141,7 @@ TEMPLATE_TEST_CASE("A rejected seeding ensemble is kept with significance 1", "[
     Random10 data;
     Probe<TestType> clf;
     clf.setHyperparameters({ { "select_features", "IWSS" }, { "threshold", 0.5 } });
-    clf.fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing_t::ORIGINAL);
+    clf.fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing::additive());
     REQUIRE(clf.nModels() >= 1);
     REQUIRE(contains(clf.getNotes(), kFirstBlockKept));
     for (double s : clf.significances()) {

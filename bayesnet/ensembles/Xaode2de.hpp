@@ -39,7 +39,7 @@ namespace bayesnet {
         // all_parents decides whether every pair starts active (weight 1) or none.
         // joint_parents models the two superparents jointly P(x_p,x_q|c) (classic
         // A2DE); when false they are treated as independent given the class.
-        void fit(std::vector<std::vector<int>>& X, std::vector<int>& y, const std::vector<std::string>& features, const std::string& className, std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const bool all_parents, const bayesnet::Smoothing_t smoothing, const bool joint_parents = true)
+        void fit(std::vector<std::vector<int>>& X, std::vector<int>& y, const std::vector<std::string>& features, const std::string& className, std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const bool all_parents, const bayesnet::Smoothing& smoothing, const bool joint_parents = true)
         {
             jointParents_ = joint_parents;
             smoothing_ = smoothing;
@@ -128,12 +128,8 @@ namespace bayesnet {
         // Per-cell pseudocount, identical semantics to XSp2de::smoothingPseudocount.
         double smoothingPseudocount(int cardinality) const
         {
-            switch (smoothing_) {
-                case bayesnet::Smoothing_t::ORIGINAL: return (m_ > 0) ? 1.0 / m_ : 0.0;
-                case bayesnet::Smoothing_t::LAPLACE:  return 1.0;
-                case bayesnet::Smoothing_t::CESTNIK:  return (cardinality > 0) ? 1.0 / cardinality : 0.0;
-                default:                              return 0.0;
-            }
+            // The pseudocount still assumes weights that add up to 1
+            return smoothing_.cell(cardinality, 1.0, static_cast<double>(m_));
         }
 
         // -------------------------------------------------------
@@ -295,7 +291,7 @@ namespace bayesnet {
         int nFeatures_;
         int statesClass_;
         int nPairs_;
-        int m_ = 0;                          // #samples (for ORIGINAL smoothing)
+        int m_ = 0;                          // #samples (the pseudocount is stated in instances)
 
         std::vector<int> parent1_;           // parent1_[pid], parent2_[pid] define pair pid
         std::vector<int> parent2_;
@@ -310,7 +306,7 @@ namespace bayesnet {
         std::vector<double> classPriors_;
 
         MatrixState matrixState_;
-        bayesnet::Smoothing_t smoothing_ = bayesnet::Smoothing_t::ORIGINAL;
+        bayesnet::Smoothing smoothing_;
         bool jointParents_ = true;
     };
 }

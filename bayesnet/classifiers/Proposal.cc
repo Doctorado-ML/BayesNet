@@ -115,7 +115,7 @@ namespace bayesnet {
                 states[pFeatures[index]] = xStates;
             }
             const torch::Tensor weights = torch::full({ pDataset.size(1) }, 1.0 / pDataset.size(1), torch::kDouble);
-            model.fit(pDataset, weights, pFeatures, pClassName, states, Smoothing_t::ORIGINAL);
+            model.fit(pDataset, weights, pFeatures, pClassName, states, Smoothing::additive());
         }
         return states;
     }
@@ -201,7 +201,7 @@ namespace bayesnet {
         const std::vector<std::string>& features,
         const std::string& className,
         const std::map<std::string, std::vector<int>>& initialStates,
-        Smoothing_t smoothing,
+        const Smoothing& smoothing,
         bool alreadyDiscretized
     )
     {
@@ -252,12 +252,12 @@ namespace bayesnet {
     // Explicit template instantiation for common classifier types
     template std::map<std::string, std::vector<int>> Proposal::iterativeLocalDiscretization<KDB>(
         const torch::Tensor&, KDB*, torch::Tensor&, const std::vector<std::string>&,
-        const std::string&, const std::map<std::string, std::vector<int>>&, Smoothing_t, bool);
+        const std::string&, const std::map<std::string, std::vector<int>>&, const Smoothing&, bool);
 
     template std::map<std::string, std::vector<int>> Proposal::iterativeLocalDiscretization<TAN>(
         const torch::Tensor&, TAN*, torch::Tensor&, const std::vector<std::string>&,
-        const std::string&, const std::map<std::string, std::vector<int>>&, Smoothing_t, bool);
+        const std::string&, const std::map<std::string, std::vector<int>>&, const Smoothing&, bool);
     template std::map<std::string, std::vector<int>> Proposal::iterativeLocalDiscretization<SPODE>(
         const torch::Tensor&, SPODE*, torch::Tensor&, const std::vector<std::string>&,
-        const std::string&, const std::map<std::string, std::vector<int>>&, Smoothing_t, bool);
+        const std::string&, const std::map<std::string, std::vector<int>>&, const Smoothing&, bool);
 }

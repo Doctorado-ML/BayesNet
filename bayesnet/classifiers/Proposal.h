@@ -34,7 +34,7 @@ namespace bayesnet {
             const std::vector<std::string>& features,
             const std::string& className,
             const std::map<std::string, std::vector<int>>& initialStates,
-            const Smoothing_t smoothing,
+            const Smoothing& smoothing,
             bool alreadyDiscretized = false
         );
         torch::Tensor Xf; // X continuous nxm tensor

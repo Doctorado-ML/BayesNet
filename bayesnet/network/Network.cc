@@ -239,7 +239,7 @@ namespace bayesnet {
         classNumStates = nodes.at(className)->getNumStates();
     }
     // X comes in nxm, where n is the number of features and m the number of samples
-    void Network::fit(const torch::Tensor& X, const torch::Tensor& y, const torch::Tensor& weights, const std::vector<std::string>& featureNames, const std::string& className, const std::map<std::string, std::vector<int>>& states, const Smoothing_t smoothing)
+    void Network::fit(const torch::Tensor& X, const torch::Tensor& y, const torch::Tensor& weights, const std::vector<std::string>& featureNames, const std::string& className, const std::map<std::string, std::vector<int>>& states, const Smoothing& smoothing)
     {
         checkFitData(X.size(1), X.size(0), y.size(0), featureNames, className, states, weights);
         this->className = className;
@@ -250,7 +250,7 @@ namespace bayesnet {
         }
         completeFit(states, weights, smoothing);
     }
-    void Network::fit(const torch::Tensor& samples, const torch::Tensor& weights, const std::vector<std::string>& featureNames, const std::string& className, const std::map<std::string, std::vector<int>>& states, const Smoothing_t smoothing)
+    void Network::fit(const torch::Tensor& samples, const torch::Tensor& weights, const std::vector<std::string>& featureNames, const std::string& className, const std::map<std::string, std::vector<int>>& states, const Smoothing& smoothing)
     {
         checkFitData(samples.size(1), samples.size(0) - 1, samples.size(1), featureNames, className, states, weights);
         this->className = className;
@@ -258,7 +258,7 @@ namespace bayesnet {
         completeFit(states, weights, smoothing);
     }
     // input_data comes in nxm, where n is the number of features and m the number of samples
-    void Network::fit(const std::vector<std::vector<int>>& input_data, const std::vector<int>& labels, const std::vector<double>& weights_, const std::vector<std::string>& featureNames, const std::string& className, const std::map<std::string, std::vector<int>>& states, const Smoothing_t smoothing)
+    void Network::fit(const std::vector<std::vector<int>>& input_data, const std::vector<int>& labels, const std::vector<double>& weights_, const std::vector<std::string>& featureNames, const std::string& className, const std::map<std::string, std::vector<int>>& states, const Smoothing& smoothing)
     {
         const torch::Tensor weights = torch::tensor(weights_, torch::kFloat64);
         checkFitData(input_data[0].size(), input_data.size(), labels.size(), featureNames, className, states, weights);
@@ -271,7 +271,7 @@ namespace bayesnet {
         samples.index_put_({ -1, "..." }, torch::tensor(labels, torch::kInt32));
         completeFit(states, weights, smoothing);
     }
-    void Network::completeFit(const std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const Smoothing_t smoothing)
+    void Network::completeFit(const std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const Smoothing& smoothing)
     {
         setStates(states);
         std::vector<std::thread> threads;
@@ -284,21 +284,8 @@ namespace bayesnet {
 #else
             pthread_setname_np(threadName.c_str());
 #endif
-            double numStates = static_cast<double>(node.second->getNumStates());
-            double smoothing_factor;
-            switch (smoothing) {
-                case Smoothing_t::ORIGINAL:
-                    smoothing_factor = 1.0 / n_samples;
-                    break;
-                case Smoothing_t::LAPLACE:
-                    smoothing_factor = 1.0;
-                    break;
-                case Smoothing_t::CESTNIK:
-                    smoothing_factor = 1 / numStates;
-                    break;
-                default:
-                    smoothing_factor = 0.0; // No smoothing 
-            }
+            // The pseudocount still assumes weights that add up to 1
+            double smoothing_factor = smoothing.cell(node.second->getNumStates(), 1.0, n_samples);
             node.second->computeCPT(samples, features, smoothing_factor, weights);
             semaphore.release();
             };

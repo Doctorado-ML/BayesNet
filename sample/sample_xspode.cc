@@ -78,7 +78,7 @@ int main(int argc, char* argv[])
     std::cout << "BayesNet library version: " << clf->getVersion() << "\n";
 
     auto data = load_dataset(file_name);
-    clf->fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing_t::ORIGINAL);
+    clf->fit(data.X, data.y, data.features, data.className, data.states, bayesnet::Smoothing::additive());
     auto score = clf->score(data.X, data.y);
     std::cout << "Dataset: " << file_name << " Model: XSpode(" << super_parent << ") score: " << score << std::endl;
     return 0;
