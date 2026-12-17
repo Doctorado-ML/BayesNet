@@ -1,4 +1,13 @@
-# Plan de ejecución — BayesNet 2.0
+# Plan de refactorización de la API (antes «Plan de ejecución — BayesNet 2.0»)
+
+> **Este plan no es el de la versión 2.0.0.** El 2026-12-16 se decidió que la
+> 2.0.0 tiene alcance numérico y algorítmico (suavizado, AODE, A2DE), y que la
+> refactorización de la API que se describe aquí pasa a una versión posterior
+> (3.0, o 2.x en lo que sea aditivo). El fichero se llamaba `plan_2_0.md` y se
+> renombró el 2026-12-17 para que no hubiera dos planes llamados «2.0». El
+> texto que sigue está sin actualizar: donde dice «2.0» se refiere a esta
+> refactorización, y su fase 0 (la red de regresión numérica) ya está hecha
+> en `tests/TestGolden.cc`. Las actas de la 2.0.0 están en `docs/actas/`.
 
 Fecha: 2026-06-12
 Documento de referencia: `diagnostico_previo_2_0.md`

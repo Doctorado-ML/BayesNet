@@ -83,5 +83,5 @@ No hay en esta fase.
 |---|---|---|
 | 3 | Los pasos 0.2 a 0.5 van en una sola rama (`test/golden-regression`, subida), con un commit por paso y un solo PR, y no en una rama por paso como pide la regla 2 del plan. Incidencia: #55 | Ricardo decide si se separa |
 | 4 | **Fusionar el PR** de la fase | Ricardo |
-| 5 | Borrar la rama remota `v2/phase-0-golden-tests` | Ricardo |
-| 6 | `plan_2_0.md` sigue con su nombre: el plan lo renombra en la fase 7, pero el riesgo «dos planes llamados 2.0» pedía resolverlo antes de la primera incidencia | Ricardo |
+| 5 | ~~Borrar la rama remota `v2/phase-0-golden-tests`~~. Borrada el 2026-12-17 por decisión de Ricardo; su último commit era `377587e` | Hecho |
+| 6 | ~~`plan_2_0.md` sigue con su nombre~~. Renombrado el 2026-12-17 a `plan_refactorizacion_api.md`, con un aviso en la cabecera, por decisión de Ricardo. Actualizar su contenido sigue siendo de la fase 7 | Hecho |
