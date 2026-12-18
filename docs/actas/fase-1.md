@@ -70,7 +70,7 @@ La salida dice `bayesnet 1.5.1` porque el número de versión del proyecto no se
 - **`dna` y `mfeat-karhunen`** no están en la muestra: se retiraron de la carpeta de datasets el 2026-12-18 (siguen en `old/datasets_retired`).
 - **S7** (`order=rand`) sigue reproduciéndose porque la semilla fija 173 no se toca hasta la fase 6.
 - **`XA1DE` sin suavizado aborta en glass** («Can't normalize array. Sum is NaN», excepción dentro de un hilo de predicción): incidencia #62, abierta. La parte del NaN encaja en el paso 2.3.
-- **`predict_proba(vector)` de `XA1DE` y `XA2DE` a través de un `BaseClassifier*`** lanza «Ensemble has no models to predict with». Sin incidencia todavía.
+- **`predict_proba(vector)` de `XA1DE` y `XA2DE` a través de un `BaseClassifier*`** lanza «Ensemble has no models to predict with»: las dos clases declaran la versión de vectores con `const` y sin `override`, y por la base se llama a la de `Ensemble`. Incidencia #73, abierta.
 
 ## Abierto
 
@@ -78,5 +78,5 @@ La salida dice `bayesnet 1.5.1` porque el número de versión del proyecto no se
 |---|---|---|
 | 1 | Fusionar el PR con `tests/level2` y esta acta | Ricardo |
 | 2 | Si la muestra de nivel 2 se amplía a datasets pesados en WareWulf antes de la fase 7 | Ricardo decide |
-| 3 | Abrir incidencia para `predict_proba(vector)` a través de `BaseClassifier*` en `XA1DE` y `XA2DE` | Ricardo decide |
+| 3 | ~~Abrir incidencia para `predict_proba(vector)` a través de `BaseClassifier*` en `XA1DE` y `XA2DE`~~. Abierta el 2026-12-18: #73. Sin paso del plan asignado | Hecho |
 | 4 | Ramas remotas ya fusionadas sin borrar: `test/golden-regression`, `feat/smoothing-object`, `feat/smoothing-scale-network`, `fix/x-engines-refit`, `feat/smoothing-scale-engines`, `feat/m-estimate-joint-root` | Ricardo decide |
