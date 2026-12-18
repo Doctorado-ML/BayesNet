@@ -115,3 +115,7 @@ References of the heavy tests of the 2.0.0 development, which need the datasets 
 | `audit/contrafactual-a2de.json` | A2DE with the mean of posteriors (1.5.1), with the sum of joints (Webb) and with the sum of joints and frequency limit 1: accuracy of each of the 25 folds of 38 datasets | `dd335bd5a98013e51629e179977c077d84cb4894bdaec8b6df8fb3eaa6395530` |
 | `audit/weka-a1de.json` | Engine of the audit against the A1DE of Weka: 80 folds of 40 datasets, 298,323 instances, no different prediction, largest difference of probability 2.9e-12 | `70500d8ddfd9dadd9fd8dcd198c58ff0bce2f5ea54bd40a934e0914de2792794` |
 | `audit/weka-a2de.json` | Engine of the audit against the A2DE of Weka: 2 folds of each dataset, with the ones where Weka fails (out of memory, sum zero, NaN in semeion) | `0a7e2fdd89b090e9e1db8ba874f53ba4861704a4696d357fa75ccf27b639b265` |
+
+## Level 2 tests (`tests/level2`)
+
+Heavy checks that need the datasets and the results of the BoostA2DE experiment. They are not part of the suite: they are run when a phase of the 2.0.0 development is closed. See `tests/level2/README.md`.
