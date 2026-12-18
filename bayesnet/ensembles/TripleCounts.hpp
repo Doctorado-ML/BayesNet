@@ -177,6 +177,19 @@ namespace bayesnet {
             }
             return cells * (numInstances > MAX_INSTANCES_16 ? sizeof(uint32_t) : sizeof(uint16_t));
         }
+        // The tables themselves, for the engine that reads them cell by cell.
+        // The block of the pair i < j starts at pairOffset(i, j), and the cell
+        // of (vi, vj, c) is (vi * s_j + vj) * C + c inside it. The block of the
+        // triple i < j < k starts at tripleOffset(i, j, k), and its cell of
+        // (vi, vj, vk, c) is ((vi * s_j + vj) * s_k + vk) * C + c. Only the
+        // tables of the width in use have anything in them.
+        bool wide() const { return wide_; }
+        size_t pairOffset(int i, int j) const { return pairOffset_[pairIndex(i, j)]; }
+        size_t tripleOffset(int i, int j, int k) const { return tripleOffset_[tripleIndex(i, j, k)]; }
+        const std::vector<uint16_t>& pairs16() const { return pairs16_; }
+        const std::vector<uint32_t>& pairs32() const { return pairs32_; }
+        const std::vector<uint16_t>& triples16() const { return triples16_; }
+        const std::vector<uint32_t>& triples32() const { return triples32_; }
         // Position of the pair i < j and of the triple i < j < k
         static size_t pairIndex(int i, int j)
         {

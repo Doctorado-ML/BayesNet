@@ -30,6 +30,7 @@
 #include "bayesnet/ensembles/XA2DE.h"
 #include "bayesnet/ensembles/Xaode.hpp"
 #include "bayesnet/ensembles/Xaode2de.hpp"
+#include "bayesnet/ensembles/Xa2de.hpp"
 
 using json = nlohmann::json;
 using ande_oracle::Aggregation;
@@ -1295,6 +1296,223 @@ TEST_CASE("Xaode: the frequency limit", "[Oracle][XA1DE]")
         for (size_t i = 0; i < fold.X_test.size(); ++i) {
             requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
         }
+    }
+}
+
+// ---------------------------------------------------------------------
+// The engine of XA2DE on integer counts (Xa2de): a table per triple of
+// features, tables of logarithms indexed by the count, and the mean of the
+// posteriors of the pairs, as 1.5.1
+// ---------------------------------------------------------------------
+namespace {
+    bayesnet::Xa2de fitted_a2de(const std::vector<Instance>& X, const std::vector<int>& y, const std::vector<int>& cardinality, int numClasses,
+        const bayesnet::Smoothing& smoothing)
+    {
+        auto data = library_data(X, y, {}, cardinality, numClasses);
+        auto X_train = columns(X, cardinality.size());
+        auto y_train = y;
+        bayesnet::Xa2de a2de;
+        a2de.fit(X_train, y_train, data.features, data.className, data.states, smoothing);
+        return a2de;
+    }
+    // The engine of 1.5.1, with the weights of XA2DE: 1 / N
+    bayesnet::Xaode2de fitted_old_a2de(const std::vector<Instance>& X, const std::vector<int>& y, const std::vector<int>& cardinality, int numClasses,
+        const bayesnet::Smoothing& smoothing)
+    {
+        auto data = library_data(X, y, {}, cardinality, numClasses);
+        auto X_train = columns(X, cardinality.size());
+        auto y_train = y;
+        auto w = torch::full({ static_cast<int64_t>(X.size()) }, 1.0 / X.size(), torch::kFloat64);
+        bayesnet::Xaode2de a2de;
+        a2de.fit(X_train, y_train, data.features, data.className, data.states, w, true, smoothing);
+        return a2de;
+    }
+}
+TEST_CASE("Xa2de gives what the engine of 1.5.1 gives", "[Oracle][XA2DE]")
+{
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::additive(0.5), bayesnet::Smoothing::mEstimate(),
+        bayesnet::Smoothing::mEstimate(3.0), bayesnet::Smoothing::none());
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << smoothing.toString());
+    auto a2de = fitted_a2de(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    auto old = fitted_old_a2de(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    REQUIRE(a2de.getNumberOfNodes() == old.getNumberOfNodes());
+    REQUIRE(a2de.getNumberOfEdges() == old.getNumberOfEdges());
+    REQUIRE(a2de.getNumberOfStates() == old.getNumberOfStates());
+    REQUIRE(a2de.getClassNumStates() == old.getClassNumStates());
+    REQUIRE(a2de.nPairs() == old.nPairs());
+    for (const auto& x : fold.X_test) {
+        auto p = a2de.predict_proba(x);
+        requireProbabilities(p);
+        requireDistribution(p, old.predict_proba(x), WEKA);
+    }
+    // And on its own training data
+    for (size_t i = 0; i < fold.X_train.size(); i += 7) {
+        requireDistribution(a2de.predict_proba(fold.X_train[i]), old.predict_proba(fold.X_train[i]), WEKA);
+    }
+}
+TEST_CASE("Xa2de is the mean of the posteriors of every SP2DE", "[Oracle][XA2DE]")
+{
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::additive(0.5), bayesnet::Smoothing::mEstimate(),
+        bayesnet::Smoothing::mEstimate(3.0));
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << smoothing.toString());
+    auto a2de = fitted_a2de(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    AnDE oracle(2, Aggregation::POSTERIOR, smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE, smoothing.value(), 0);
+    oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+    for (const auto& x : fold.X_test) {
+        requireDistribution(a2de.predict_proba(x), oracle.posterior(x), WEKA);
+    }
+}
+TEST_CASE("Xa2de: by hand and border cases", "[Oracle][XA2DE]")
+{
+    const auto m1 = bayesnet::Smoothing::mEstimate();
+    SECTION("With two features A2DE is its only SP2DE")
+    {
+        // The dataset of 5 instances. x = (0, 1):
+        //   M_ESTIMATE  P(c, x0=0, x1=1) = (1+1/16)/6 = 17/96     (0+1/16)/6 = 1/96
+        //   ADDITIVE    P(c) P(x0=0, x1=1 | c) = 4/7 (1+1)/(3+8) = 8/77     3/7 (0+1)/(2+8) = 3/70
+        auto a2de = fitted_a2de(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, m1);
+        REQUIRE(a2de.nPairs() == 1);
+        requireDistribution(a2de.predict_proba({ 0, 1 }), { 17.0 / 18, 1.0 / 18 }, HAND);
+        // x1 = 3 never seen: both classes get the same joint
+        requireDistribution(a2de.predict_proba({ 0, 3 }), { 0.5, 0.5 }, HAND);
+        auto additive = fitted_a2de(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, bayesnet::Smoothing::additive());
+        requireDistribution(additive.predict_proba({ 0, 1 }), { 80.0 / 113, 33.0 / 113 }, HAND);
+    }
+    SECTION("Three features, by hand")
+    {
+        // x2 is a copy of the class. x = (0, 1, 0), M_ESTIMATE m = 1 (W = N = 5):
+        //   pair (x0,x1) = (0,1): n = 1, 0; child x2=0: n = 1, 0
+        //     root (1+1/16)/6 = 17/96            (1/16)/6 = 1/96
+        //     child (1+1/2)/(1+1) = 3/4          (0+1/2)/(0+1) = 1/2
+        //     joint 17/128                       1/192         posterior 51/53, 2/53
+        //   pair (x0,x2) = (0,0): n = 2, 0; child x1=1: n = 1, 0
+        //     root (2+1/8)/6 = 17/48             (1/8)/6 = 1/48
+        //     child (1+1/4)/(2+1) = 5/12         (0+1/4)/(0+1) = 1/4
+        //     joint 85/576                       1/192         posterior 85/88, 3/88
+        //   pair (x1,x2) = (1,0): n = 2, 0; child x0=0: n = 1, 0
+        //     root (2+1/16)/6 = 11/32            (1/16)/6 = 1/96
+        //     child (1+1/2)/(2+1) = 1/2          (0+1/2)/(0+1) = 1/2
+        //     joint 11/64                        1/192         posterior 33/34, 1/34
+        //   mean of the three posteriors
+        const std::vector<Instance> X = { {0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {1, 2, 1}, {0, 2, 1} };
+        auto a2de = fitted_a2de(X, HAND_Y, { 2, 4, 2 }, 2, m1);
+        REQUIRE(a2de.nPairs() == 3);
+        const double c0 = (51.0 / 53 + 85.0 / 88 + 33.0 / 34) / 3, c1 = (2.0 / 53 + 3.0 / 88 + 1.0 / 34) / 3;
+        requireDistribution(a2de.predict_proba({ 0, 1, 0 }), { c0, c1 }, HAND);
+    }
+    SECTION("A feature with a single state, a fold without a class and no smoothing")
+    {
+        const std::vector<Instance> X = { {0, 0, 0}, {0, 0, 1}, {1, 0, 1}, {1, 0, 2}, {0, 0, 2} };
+        const std::vector<int> cardinality = { 2, 1, 3 };
+        for (const auto& smoothing : { bayesnet::Smoothing::additive(), m1, bayesnet::Smoothing::none() }) {
+            INFO(smoothing.toString());
+            // Three classes are declared and the last one has no instance
+            auto a2de = fitted_a2de(X, HAND_Y, cardinality, 3, smoothing);
+            auto old = fitted_old_a2de(X, HAND_Y, cardinality, 3, smoothing);
+            for (const Instance& x : std::vector<Instance>{ {0, 0, 1}, {1, 0, 0}, {1, 0, 2}, {0, 0, 0} }) {
+                auto p = a2de.predict_proba(x);
+                requireProbabilities(p);
+                requireDistribution(p, old.predict_proba(x), HAND);
+            }
+        }
+        // Without smoothing, an instance that no pair has seen: every class
+        // gets 0 from every SP2DE and the answer is the uniform distribution
+        auto unsmoothed = fitted_a2de(X, HAND_Y, cardinality, 3, bayesnet::Smoothing::none());
+        requireDistribution(unsmoothed.predict_proba({ 1, 0, 0 }), { 1.0 / 3, 1.0 / 3, 1.0 / 3 }, HAND);
+    }
+    SECTION("One feature has no pairs: the uniform distribution")
+    {
+        const std::vector<Instance> X = { {0}, {1}, {1}, {0}, {1} };
+        auto a2de = fitted_a2de(X, HAND_Y, { 2 }, 2, m1);
+        REQUIRE(a2de.nPairs() == 0);
+        requireDistribution(a2de.predict_proba({ 1 }), { 0.5, 0.5 }, HAND);
+    }
+    SECTION("A value out of range is rejected")
+    {
+        auto a2de = fitted_a2de(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, m1);
+        REQUIRE_THROWS_AS(a2de.predict_proba({ 0, 4 }), std::out_of_range);
+        REQUIRE_THROWS_AS(a2de.predict_proba({ -1, 0 }), std::out_of_range);
+    }
+}
+TEST_CASE("Xa2de: properties of the algorithm", "[Oracle][XA2DE]")
+{
+    std::string dataset = GENERATE("iris", "glass", "diabetes");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::mEstimate());
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << smoothing.toString());
+    auto a2de = fitted_a2de(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    SECTION("The order of the instances does not matter")
+    {
+        auto X = fold.X_train;
+        auto y = fold.y_train;
+        std::reverse(X.begin(), X.end());
+        std::reverse(y.begin(), y.end());
+        auto reversed = fitted_a2de(X, y, fold.cardinality, fold.numClasses, smoothing);
+        // Integer counts: not a bit of difference
+        for (const auto& x : fold.X_test) REQUIRE(reversed.predict_proba(x) == a2de.predict_proba(x));
+    }
+    SECTION("The order of the features does not matter")
+    {
+        auto reverse_features = [](std::vector<Instance> X) {
+            for (auto& x : X) std::reverse(x.begin(), x.end());
+            return X;
+        };
+        auto cardinality = fold.cardinality;
+        std::reverse(cardinality.begin(), cardinality.end());
+        auto reversed = fitted_a2de(reverse_features(fold.X_train), fold.y_train, cardinality, fold.numClasses, smoothing);
+        const auto X_test = reverse_features(fold.X_test);
+        for (size_t i = 0; i < X_test.size(); ++i) {
+            requireDistribution(reversed.predict_proba(X_test[i]), a2de.predict_proba(fold.X_test[i]), HAND);
+        }
+    }
+    SECTION("A second fit forgets the first one")
+    {
+        auto other = load_fold(dataset == "iris" ? "glass" : "iris");
+        auto data = library_data(fold.X_train, fold.y_train, {}, fold.cardinality, fold.numClasses);
+        auto otherData = library_data(other.X_train, other.y_train, {}, other.cardinality, other.numClasses);
+        auto X_other = columns(other.X_train, other.cardinality.size());
+        auto y_other = other.y_train;
+        auto X_train = columns(fold.X_train, fold.cardinality.size());
+        auto y_train = fold.y_train;
+        bayesnet::Xa2de again;
+        again.fit(X_other, y_other, otherData.features, otherData.className, otherData.states, smoothing);
+        again.fit(X_train, y_train, data.features, data.className, data.states, smoothing);
+        for (const auto& x : fold.X_test) REQUIRE(again.predict_proba(x) == a2de.predict_proba(x));
+    }
+}
+TEST_CASE("Xa2de with many features and joints out of the range of a double", "[Oracle][XA2DE]")
+{
+    // 40 features of 12 values, 600 instances of noise and an almost null
+    // smoothing: most cells of the children are empty and the joint of every
+    // SP2DE is far below the smallest double. No NaN and no null vector
+    const int n = 40, card = 12, classes = 3, m = 600;
+    unsigned state = 2026;
+    auto next = [&state]() {
+        state = state * 1664525u + 1013904223u;
+        return state >> 16;
+    };
+    std::vector<Instance> X(m, Instance(n));
+    std::vector<int> y(m);
+    for (int i = 0; i < m; ++i) {
+        y[i] = i % classes;
+        for (int f = 0; f < n; ++f) X[i][f] = next() % card;
+    }
+    const std::vector<int> cardinality(n, card);
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(1e-30), bayesnet::Smoothing::mEstimate(1e-28));
+    INFO(smoothing.toString());
+    auto a2de = fitted_a2de(X, y, cardinality, classes, smoothing);
+    auto old = fitted_old_a2de(X, y, cardinality, classes, smoothing);
+    REQUIRE(a2de.nPairs() == n * (n - 1) / 2);
+    for (int i = 0; i < 8; ++i) {
+        Instance x(n);
+        for (int f = 0; f < n; ++f) x[f] = next() % card;
+        auto p = a2de.predict_proba(x);
+        requireProbabilities(p);
+        requireDistribution(p, old.predict_proba(x), WEKA);
     }
 }
 
