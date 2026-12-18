@@ -1,0 +1,143 @@
+== tests/level2/compare_aode.py: XA1DE, 40 datasets by 25 folds ==
+dataset                      | legacy = S1 of E2 | norm = audit | default = norm | accuracy legacy  norm    default
+bioresponse                  |       25/25       |    25/25     |     25/25      |          0.7408 0.7465 0.7465
+cardiotocography             |       25/25       |    25/25     |     25/25      |          0.9940 0.9845 0.9845
+cnae-9                       |       25/25       |    25/25     |     25/25      |          0.9515 0.9457 0.9457
+connect-4                    |       25/25       |    25/25     |     25/25      |          0.7576 0.7566 0.7566
+dna                          |       25/25       |    25/25     |     25/25      |          0.9514 0.9482 0.9482
+dota2                        |       25/25       |    25/25     |     25/25      |          0.5991 0.5992 0.5992
+first-order-theorem-proving  |       25/25       |    25/25     |     25/25      |          0.4856 0.5068 0.5068
+gas-drift                    |       25/25       |    25/25     |     25/25      |          0.9788 0.9752 0.9752
+gesture-phase                |       25/25       |    25/25     |     25/25      |          0.5438 0.5503 0.5503
+har                          |       25/25       |    25/25     |     25/25      |          0.9594 0.9511 0.9511
+hill-valley                  |       25/25       |    25/25     |     25/25      |          0.5099 0.5243 0.5243
+indian-pines                 |       25/25       |    25/25     |     25/25      |          0.8070 0.8096 0.8096
+isolet                       |       25/25       |    25/25     |     25/25      |          0.9152 0.9128 0.9128
+jannis                       |       25/25       |    25/25     |     25/25      |          0.6105 0.6154 0.6154
+jasmine                      |       25/25       |    25/25     |     25/25      |          0.7893 0.7917 0.7917
+kr-vs-kp                     |       25/25       |    25/25     |     25/25      |          0.9134 0.9096 0.9096
+madeline                     |       25/25       |    25/25     |     25/25      |          0.6827 0.6827 0.6827
+madelon                      |       25/25       |    25/25     |     25/25      |          0.6292 0.6316 0.6316
+meta_stream_intervals        |       25/25       |    25/25     |     25/25      |          0.9438 0.9269 0.9269
+mfeat-factors                |       25/25       |    25/25     |     25/25      |          0.9548 0.9614 0.9614
+mfeat-karhunen               |       25/25       |    25/25     |     25/25      |          0.9439 0.9466 0.9466
+miniboone                    |       25/25       |    25/25     |     25/25      |          0.8838 0.8839 0.8839
+musk                         |       25/25       |    25/25     |     25/25      |          0.9329 0.8953 0.8953
+naticusdroid                 |       25/25       |    25/25     |     25/25      |          0.9301 0.9285 0.9285
+nomao                        |       25/25       |    25/25     |     25/25      |          0.9361 0.9352 0.9352
+optdigits                    |       25/25       |    25/25     |     25/25      |          0.9637 0.9667 0.9667
+otto                         |       25/25       |    25/25     |     25/25      |          0.7192 0.7189 0.7189
+philippine                   |       25/25       |    25/25     |     25/25      |          0.7089 0.7100 0.7100
+phishing-websites            |       25/25       |    25/25     |     25/25      |          0.9328 0.9314 0.9314
+qsar-biodeg                  |       25/25       |    25/25     |     25/25      |          0.8474 0.8540 0.8540
+satimage                     |       25/25       |    25/25     |     25/25      |          0.8767 0.8842 0.8842
+scene                        |       25/25       |    25/25     |     25/25      |          0.8898 0.8558 0.8558
+semeion                      |       25/25       |    25/25     |     25/25      |          0.9355 0.9344 0.9344
+spambase                     |       25/25       |    25/25     |     25/25      |          0.9384 0.9358 0.9358
+splice                       |       25/25       |    25/25     |     25/25      |          0.9641 0.9606 0.9606
+steel-plates-fault           |       25/25       |    25/25     |     25/25      |          0.9113 0.8583 0.8583
+texture                      |       25/25       |    25/25     |     25/25      |          0.9595 0.9495 0.9495
+usps                         |       25/25       |    25/25     |     25/25      |          0.9414 0.9282 0.9282
+volkert                      |       25/25       |    25/25     |     25/25      |          0.5292 0.5369 0.5369
+waveform-5000                |       25/25       |    25/25     |     25/25      |          0.8412 0.8422 0.8422
+
+legacy:  1000 of 1000 folds identical to S1 of the second execution
+norm:    1000 of 1000 folds identical to the AODE with normalized weights of the audit
+default: 1000 of 1000 folds keep the accuracy of norm with the frequency limit of 1
+
+== tests/level2/weka_a1de.py: XA1DE (M_ESTIMATE m = 1, min_frequency 1) against the A1DE of Weka, folds 42/0 and 1024/4 ==
+-- datasets of tests/level2 run with 25 threads, and the two substitutes
+dataset                      seed fold n_test | max|dP|   pred!= | accuracy XA1DE  Weka
+qsar-biodeg                    42    0    210 |  4.8e-15      0 |         0.8286 0.8286
+qsar-biodeg                  1024    4    211 |  5.0e-15      0 |         0.8720 0.8720
+kr-vs-kp                       42    0    639 |  1.4e-15      0 |         0.8983 0.8983
+kr-vs-kp                     1024    4    639 |  1.8e-15      0 |         0.8873 0.8873
+steel-plates-fault             42    0    387 |  6.1e-15      0 |         0.8811 0.8811
+steel-plates-fault           1024    4    389 |  6.7e-15      0 |         0.8509 0.8509
+cardiotocography               42    0    424 |  1.2e-14      0 |         0.9646 0.9646
+cardiotocography             1024    4    427 |  6.7e-15      0 |         0.9742 0.9742
+hill-valley                    42    0    242 |  2.1e-14      0 |         0.5702 0.5702
+hill-valley                  1024    4    244 |  2.4e-14      0 |         0.4713 0.4713
+spambase                       42    0    921 |  3.3e-15      0 |         0.9533 0.9533
+spambase                     1024    4    920 |  3.6e-15      0 |         0.9272 0.9272
+splice                         42    0    637 |  4.3e-15      0 |         0.9513 0.9513
+splice                       1024    4    638 |  5.3e-15      0 |         0.9671 0.9671
+texture                        42    0   1100 |  7.0e-15      0 |         0.9682 0.9682
+texture                      1024    4   1100 |  4.3e-15      0 |         0.9536 0.9536
+first-order-theorem-proving    42    0   1223 |  1.2e-14      0 |         0.4791 0.4791
+first-order-theorem-proving  1024    4   1223 |  1.3e-14      0 |         0.4718 0.4718
+naticusdroid                   42    0   1499 |  1.4e-14      0 |         0.9186 0.9186
+naticusdroid                 1024    4   1498 |  1.7e-14      0 |         0.9379 0.9379
+waveform-5000                  42    0   1000 |  8.9e-15      0 |         0.8400 0.8400
+waveform-5000                1024    4   1000 |  9.7e-15      0 |         0.8490 0.8490
+phishing-websites              42    0   2211 |  1.6e-15      0 |         0.9331 0.9331
+phishing-websites            1024    4   2211 |  2.7e-15      0 |         0.9276 0.9276
+satimage                       42    0   1286 |  8.8e-15      0 |         0.9020 0.9020
+satimage                     1024    4   1286 |  5.9e-15      0 |         0.8771 0.8771
+jasmine                        42    0    597 |  2.2e-14      0 |         0.7822 0.7822
+jasmine                      1024    4    597 |  1.7e-14      0 |         0.7906 0.7906
+optdigits                      42    0   1122 |  9.3e-15      0 |         0.9715 0.9715
+optdigits                    1024    4   1124 |  1.1e-14      0 |         0.9733 0.9733
+connect-4                      42    0  13511 |  6.8e-15      0 |         0.7546 0.7546
+connect-4                    1024    4  13512 |  5.7e-15      0 |         0.7581 0.7581
+gesture-phase                  42    0   1975 |  6.8e-15      0 |         0.5367 0.5367
+gesture-phase                1024    4   1975 |  6.4e-15      0 |         0.5418 0.5418
+semeion                        42    0    320 |  1.3e-13      0 |         0.9219 0.9219
+semeion                      1024    4    316 |  8.1e-14      0 |         0.9494 0.9494
+scene                          42    0    481 |  1.8e-13      0 |         0.8628 0.8628
+scene                        1024    4    482 |  3.2e-13      0 |         0.8755 0.8755
+musk                           42    0   1320 |  1.1e-13      0 |         0.8970 0.8970
+musk                         1024    4   1319 |  4.3e-14      0 |         0.9204 0.9204
+mfeat-factors                  42    0    400 |  1.0e-13      0 |         0.9750 0.9750
+mfeat-factors                1024    4    400 |  7.9e-14      0 |         0.9650 0.9650
+madeline                       42    0    628 |  3.0e-13      0 |         0.6863 0.6863
+madeline                     1024    4    627 |  1.9e-13      0 |         0.6715 0.6715
+meta_stream_intervals          42    0   9031 |  2.8e-14      0 |         0.9193 0.9193
+meta_stream_intervals        1024    4   9034 |  1.5e-14      0 |         0.9221 0.9221
+gas-drift                      42    0   2781 |  4.8e-14      0 |         0.9748 0.9748
+gas-drift                    1024    4   2781 |  6.0e-14      0 |         0.9727 0.9727
+otto                           42    0  12374 |  1.8e-14      0 |         0.7206 0.7206
+otto                         1024    4  12378 |  2.4e-14      0 |         0.7219 0.7219
+dota2                          42    0  20589 |  2.4e-14      0 |         0.6018 0.6018
+dota2                        1024    4  20589 |  1.5e-14      0 |         0.5980 0.5980
+nomao                          42    0   6893 |  3.5e-14      0 |         0.9347 0.9347
+nomao                        1024    4   6893 |  3.6e-14      0 |         0.9347 0.9347
+miniboone                      42    0  26013 |  2.2e-14      0 |         0.8859 0.8859
+miniboone                    1024    4  26012 |  1.7e-14      0 |         0.8802 0.8802
+jannis                         42    0  16748 |  2.1e-14      0 |         0.6065 0.6065
+jannis                       1024    4  16746 |  2.4e-14      0 |         0.6070 0.6070
+codon-usage                    42    0   2604 |  2.0e-14      0 |         0.8706 0.8706
+codon-usage                  1024    4   2605 |  3.9e-14      0 |         0.8580 0.8580
+fabert                         42    0   1645 |  2.7e-13      0 |         0.5891 0.5891
+fabert                       1024    4   1648 |  2.4e-13      0 |         0.5728 0.5728
+62 folds of 31 datasets, 261635 instances: 0 different predictions, largest difference of probability 3.2e-13
+dataset                      seed fold n_test | max|dP|   pred!= | accuracy XA1DE  Weka
+dna                            42    0    637 |  1.1e-14      0 |         0.9560 0.9560
+dna                          1024    4    637 |  2.7e-14      0 |         0.9529 0.9529
+mfeat-karhunen                 42    0    400 |  2.9e-14      0 |         0.9300 0.9300
+mfeat-karhunen               1024    4    400 |  2.6e-14      0 |         0.9575 0.9575
+4 folds of 2 datasets, 2074 instances: 0 different predictions, largest difference of probability 2.9e-14
+-- heavy datasets
+dataset                      seed fold n_test | max|dP|   pred!= | accuracy XA1DE  Weka
+bioresponse                    42    0    686 |  4.7e-13      0 |         0.7157 0.7157
+bioresponse                  1024    4    687 |  4.5e-13      0 |         0.7293 0.7293
+philippine                     42    0   1167 |  3.9e-13      0 |         0.7009 0.7009
+philippine                   1024    4   1166 |  2.7e-13      0 |         0.7204 0.7204
+indian-pines                   42    0   1828 |  5.4e-14      0 |         0.8091 0.8091
+indian-pines                 1024    4   1828 |  8.0e-14      0 |         0.8047 0.8047
+cnae-9                         42    0    216 |  7.4e-14      0 |         0.9676 0.9676
+cnae-9                       1024    4    216 |  4.4e-14      0 |         0.9583 0.9583
+madelon                        42    0    520 |  8.5e-13      0 |         0.6327 0.6327
+madelon                      1024    4    520 |  9.7e-13      0 |         0.6173 0.6173
+usps                           42    0   1863 |  3.3e-13      0 |         0.9415 0.9415
+usps                         1024    4   1861 |  1.5e-13      0 |         0.9430 0.9430
+volkert                        42    0  11661 |  8.0e-14      0 |         0.5324 0.5324
+volkert                      1024    4  11661 |  1.1e-13      0 |         0.5336 0.5336
+har                            42    0   2058 |  3.8e-13      0 |         0.9597 0.9597
+har                          1024    4   2059 |  4.4e-13      0 |         0.9519 0.9519
+isolet                         42    0   1560 |  9.4e-13      0 |         0.9064 0.9064
+isolet                       1024    4   1559 |  8.1e-13      0 |         0.9192 0.9192
+18 folds of 9 datasets, 43116 instances: 0 different predictions, largest difference of probability 9.7e-13
+
+The 40 datasets of the second execution: 80 folds, 298323 instances, 0 different predictions, largest difference of probability 9.7e-13
+With codon-usage and fabert: 84 folds of 42 datasets, 306825 instances, 0 different predictions

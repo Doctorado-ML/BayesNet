@@ -10,6 +10,9 @@ Heavy checks of the 2.0.0 development. They need the datasets and the results of
 | `CMakeLists.txt`, `build.sh` | Build `build_Level2/protocol` in Release, with the library compiled from this tree |
 | `run_boosting.sh` | Runs the six boosting series (S3 to S8) on the given datasets with `ADDITIVE` alpha = 1 |
 | `compare.py` | Compares every fold with the second execution of the experiment. It ends with an error if any fold differs |
+| `run_aode.sh` | Runs `XA1DE` on the given datasets in three ways: `legacy` (`ADDITIVE` with alpha = 1 / N of the fold, no frequency limit: the 1.5.1), `norm` (alpha = 1, no limit) and `default` (alpha = 1, limit of 1) |
+| `compare_aode.py` | Compares `legacy` with series S1 of the second execution and `norm` with the AODE with normalized weights of the audit (`tests/data/audit/contrafactual-aode.json`), and counts the folds that the default limit changes |
+| `weka_a1de.py` | Writes folds in ARFF, fits the A1DE of Weka on them (`tests/weka/WekaAnDE.java`) and compares it with `XA1DE` instance by instance. It needs Java, Weka and the AnDE package |
 
 The load, the partition and the discretization are not written again: `Dataset.cpp` and `Discretization.cpp` of Platform are compiled into the program, with the same `folding` and `fimdlp` that the library uses. `src/common` of Platform is the same in the commit of the second execution (`948693d`, 1.1.8) and in its `main` of 2026-12-18 (`5527037`).
 
@@ -37,5 +40,15 @@ DATASETS=~/Code/experiments/boosta2de/experiment/datasets/ OUT=level2_out THREAD
     tests/level2/run_boosting.sh qsar-biodeg kr-vs-kp
 tests/level2/compare.py level2_out ~/Code/experiments/boosta2de/experiment
 ```
+
+For `XA1DE` (gate of phase 2):
+
+```bash
+OUT=level2_out THREADS=25 tests/level2/run_aode.sh qsar-biodeg kr-vs-kp
+tests/level2/compare_aode.py level2_out
+tests/level2/weka_a1de.py level2_out/weka.json "42,0;1024,4" qsar-biodeg kr-vs-kp
+```
+
+The datasets with hundreds of features take several GB per fold: run them with fewer threads (`THREADS=5`) and give Weka memory (`XMX=50g`).
 
 `compare.py` reads `analysis/out_e2/datos.tsv` of the experiment to find the result file of every series and dataset, and `results/` for the 25 accuracies.
