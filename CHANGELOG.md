@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
+- **Level 2 tests** (`tests/level2`, not part of the suite): `protocol` repeats the protocol of the BoostA2DE experiment (5 seeds by 5 stratified folds, `pkilog` fitted on the train of every fold) with the library of this tree and the dataset code of Platform, and `compare.py` requires every fold to be the accuracy of the second execution. At the gate of phase 1, with `ADDITIVE` alpha = 1, the six boosting series on 12 datasets give 1800 of 1800 identical folds (`docs/actas/fase-1.md`).
 - `TestAnDEOracle.cc` (`[Oracle][Smoothing]`), step 1.4, written before the change and seen failing: with the m-estimate (m = 1 and 3; weights of 1/N, of 1 and not uniform) `XSpode`, `XSp2de`, `Xaode` and `Xaode2de` agree with the brute force reference to 1e-9; the four give the values computed by hand on the dataset of 5 instances (1e-12), with weights too; `Xaode` gives what the A1DE of Weka gives, and `XSpode` and `XSp2de` what Weka gives for a single superparent without children, on the seven folds (1e-9; the test instances that the frequency limit of Weka treats apart are not compared).
   - `tests/data/weka` gains, in every fold, the answers of Weka for a single superparent: its A1DE on the first feature (`spode_root`) and its A2DE on the first two (`sp2de_root`). The answers that were there are the same.
   - `TestXSPODE.cc` and `TestXSPnDE.cc` used `mEstimate(N)` as the `CESTNIK` of 1.5.1 and have new expected values (R8).

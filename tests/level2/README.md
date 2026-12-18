@@ -1,0 +1,41 @@
+# Level 2 tests
+
+Heavy checks of the 2.0.0 development. They need the datasets and the results of the BoostA2DE experiment, so they are not part of the suite: they are run when a phase is closed, and their output goes in the record of the phase (`docs/actas`).
+
+## What there is
+
+| File | What it does |
+|---|---|
+| `protocol.cc` | Repeats the protocol of the experiment with a model of this tree: 5 seeds (42, 123, 456, 789, 1024) by 5 stratified folds, `pkilog` discretization fitted on the train of every fold. Writes the accuracy of every fold |
+| `CMakeLists.txt`, `build.sh` | Build `build_Level2/protocol` in Release, with the library compiled from this tree |
+| `run_boosting.sh` | Runs the six boosting series (S3 to S8) on the given datasets with `ADDITIVE` alpha = 1 |
+| `compare.py` | Compares every fold with the second execution of the experiment. It ends with an error if any fold differs |
+
+The load, the partition and the discretization are not written again: `Dataset.cpp` and `Discretization.cpp` of Platform are compiled into the program, with the same `folding` and `fimdlp` that the library uses. `src/common` of Platform is the same in the commit of the second execution (`948693d`, 1.1.8) and in its `main` of 2026-12-18 (`5527037`).
+
+The accuracy is computed as Platform does: the class of the largest probability of `predict_proba`, and the hits as `float` over the number of test instances. The comparison is of equal numbers, not within a tolerance.
+
+## Series
+
+| Series | Model | Hyperparameters |
+|---|---|---|
+| S3 | `XBAODE` | none |
+| S4 | `XBA2DE` | none |
+| S5 | `XBA2DE` | `{"beta": 0}` |
+| S6 | `XBA2DE` | `{"beta": 5}` |
+| S7 | `XBA2DE` | `{"order": "rand"}` |
+| S8 | `XBA2DE` | `{"weightless": true}` |
+
+`protocol` also takes `XA1DE` and `XA2DE` (S1 and S2), and the smoothing `LEGACY_1_OVER_N`: `ADDITIVE` with alpha = value / N, with N the training instances of the fold. With value 1 it is what `XA1DE` gave in 1.5.1.
+
+## How to run it
+
+```bash
+make release                                   # the Release dependencies of Conan
+PLATFORM_SOURCE=~/Code/cpp/Platform tests/level2/build.sh
+DATASETS=~/Code/experiments/boosta2de/experiment/datasets/ OUT=level2_out THREADS=25 \
+    tests/level2/run_boosting.sh qsar-biodeg kr-vs-kp
+tests/level2/compare.py level2_out ~/Code/experiments/boosta2de/experiment
+```
+
+`compare.py` reads `analysis/out_e2/datos.tsv` of the experiment to find the result file of every series and dataset, and `results/` for the 25 accuracies.
