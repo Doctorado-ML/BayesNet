@@ -12,12 +12,12 @@
 #include <bayesnet/ensembles/Boost.h>
 #include <bayesnet/network/Smoothing.h>
 #include "bayesnet/utils/CountingSemaphore.h"
-#include "Xaode2de.hpp"
+#include "Xa2de.hpp"
 
 namespace bayesnet {
     // Optimized A2DE: an ensemble of the C(n,2) SP2DE submodels evaluated through
-    // the flat Xaode2de engine (no boosting, uniform significance). The A2DE
-    // counterpart of XA1DE.
+    // the Xa2de engine, on integer counts kept once per triple of features (no
+    // boosting, uniform significance). The A2DE counterpart of XA1DE.
     class XA2DE : public Boost {
     public:
         XA2DE();
@@ -46,7 +46,7 @@ namespace bayesnet {
         void buildModel(const torch::Tensor& weights) override {};
         void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
         bool debug = false;
-        Xaode2de aode_;
+        Xa2de aode_;
         torch::Tensor weights_;
         bool joint_parents_ = true;
         const std::string CLASSIFIER_NOT_FITTED = "Classifier has not been fitted";
