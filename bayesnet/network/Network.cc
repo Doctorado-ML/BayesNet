@@ -277,6 +277,9 @@ namespace bayesnet {
         std::vector<std::thread> threads;
         auto& semaphore = CountingSemaphore::getInstance();
         const double n_samples = static_cast<double>(samples.size(1));
+        // The smoothing is stated in instances and applied in units of weight:
+        // an instance is worth the sum of the weights over the number of instances
+        const double weight_sum = weights.sum().item<double>();
         auto worker = [&](std::pair<const std::string, std::unique_ptr<Node>>& node, int i) {
             std::string threadName = "FitWorker-" + std::to_string(i);
 #if defined(__linux__)
@@ -284,8 +287,8 @@ namespace bayesnet {
 #else
             pthread_setname_np(threadName.c_str());
 #endif
-            // The pseudocount still assumes weights that add up to 1
-            double smoothing_factor = smoothing.cell(node.second->getNumStates(), 1.0, n_samples);
+            // Every table is smoothed on its own, with the cardinality of its variable
+            double smoothing_factor = smoothing.cell(node.second->getNumStates(), weight_sum, n_samples);
             node.second->computeCPT(samples, features, smoothing_factor, weights);
             semaphore.release();
             };
