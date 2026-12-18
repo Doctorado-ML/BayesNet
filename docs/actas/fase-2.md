@@ -54,7 +54,7 @@ Puerta: A1DE de Weka en los 80 folds de los 40 datasets; AODE normalizado igual,
 
 Además, contra Weka en los dos sustitutos del 2026-12-18, `codon-usage` y `fabert`: 4 folds, 8.502 instancias, 0 predicciones distintas.
 
-Tiempos: las tres variantes en los 40 datasets, 27 minutos; Weka, unos 25 minutos los ligeros y otros tantos los nueve pesados (con `-Xmx50g`).
+Tiempos: las tres variantes en los 40 datasets, 27 minutos; Weka, unos 3 minutos los 33 datasets ligeros y unos 4 los nueve pesados (con `-Xmx50g`).
 
 ## Observaciones
 
