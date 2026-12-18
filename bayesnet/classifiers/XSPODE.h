@@ -79,6 +79,9 @@ namespace bayesnet {
         // Smoothing strategy chosen at fit time; the actual per-cell pseudocount
         // is derived from it and the table cardinality (see smoothingPseudocount).
         bayesnet::Smoothing smoothing_;
+        // Sum of the weights of the training instances: the pseudocount is stated in
+        // instances and an instance is worth weightSum_ / m
+        double weightSum_ = 0.0;
         CountingSemaphore& semaphore_;
     };
 }

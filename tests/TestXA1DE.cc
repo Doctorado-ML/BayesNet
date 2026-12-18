@@ -37,7 +37,7 @@ TEST_CASE("Fit and Score", "[XA1DE]")
     REQUIRE(clf.getNumberOfStates() == cells);
     REQUIRE(clf.getNumberOfStates() == 4008);
     REQUIRE(clf.getClassNumStates() == 6);
-    REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.82243).epsilon(raw.epsilon));
+    REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.799065).epsilon(raw.epsilon));
     REQUIRE(clf.getVersion() == "1.0.1");
 }
 TEST_CASE("M_ESTIMATE smooths every table of XA1DE", "[XA1DE]")

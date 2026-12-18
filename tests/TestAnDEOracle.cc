@@ -26,7 +26,10 @@
 #include "bayesnet/config.h"
 #include "bayesnet/classifiers/XSPODE.h"
 #include "bayesnet/classifiers/XSP2DE.h"
+#include "bayesnet/ensembles/XA1DE.h"
 #include "bayesnet/ensembles/XA2DE.h"
+#include "bayesnet/ensembles/Xaode.hpp"
+#include "bayesnet/ensembles/Xaode2de.hpp"
 
 using json = nlohmann::json;
 using ande_oracle::Aggregation;
@@ -525,8 +528,8 @@ TEST_CASE("Oracle: the same answers as the A1DE and the A2DE of Weka", "[Oracle]
 TEST_CASE("Oracle: the engines of 1.5.1 with the ORIGINAL smoothing", "[Oracle]")
 {
     // With weights 1/N the ORIGINAL smoothing of 1.5.1 adds one instance to every
-    // cell: ADDITIVE with alpha = 1. XA1DE is not here: in 1.5.1 it trains with
-    // weights 1, which no value of alpha reproduces.
+    // cell: ADDITIVE with alpha = 1. XA1DE, which trains with weights 1, has
+    // its own case below.
     std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
     auto fold = load_fold(dataset);
     auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
@@ -567,6 +570,151 @@ TEST_CASE("Oracle: the engines of 1.5.1 with the ORIGINAL smoothing", "[Oracle]"
         for (size_t i = 0; i < fold.X_test.size(); ++i) {
             requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
         }
+    }
+}
+
+// The four engines (XSpode, XSp2de, Xaode and Xaode2de) fitted with weights,
+// and what each of them answers for the test instances of a fold
+namespace {
+    // Weights that are not uniform and add up to `target`
+    std::vector<double> scaled_weights(size_t size, double target)
+    {
+        std::vector<double> weights(size);
+        double sum = 0.0;
+        for (size_t i = 0; i < size; ++i) {
+            weights[i] = 1.0 + 0.5 * (i % 3) + 0.25 * (i % 2);
+            sum += weights[i];
+        }
+        for (auto& w : weights) w *= target / sum;
+        return weights;
+    }
+    using Answers = std::vector<std::vector<double>>;
+    Answers engine_answers(const std::string& engine, const Fold& fold, const std::vector<double>& weights, const bayesnet::Smoothing& smoothing)
+    {
+        auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+        auto w = torch::tensor(weights, torch::kFloat64);
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        if (engine == "XSpode" || engine == "XSp2de") {
+            auto dataset = torch::cat({ data.X_train, data.y_train.view({ 1, -1 }) }, 0);
+            if (engine == "XSpode") {
+                bayesnet::XSpode clf(1);
+                clf.fit(dataset, data.features, data.className, data.states, w, smoothing);
+                return clf.predict_proba(X_test);
+            }
+            bayesnet::XSp2de clf(0, 2);
+            clf.fit(dataset, data.features, data.className, data.states, w, smoothing);
+            return clf.predict_proba(X_test);
+        }
+        auto X_train = columns(fold.X_train, fold.cardinality.size());
+        auto y_train = fold.y_train;
+        Answers answers;
+        if (engine == "Xaode") {
+            bayesnet::Xaode aode;
+            aode.fit(X_train, y_train, data.features, data.className, data.states, w, true, smoothing);
+            for (const auto& instance : fold.X_test) answers.push_back(aode.predict_proba(instance));
+            return answers;
+        }
+        bayesnet::Xaode2de a2de;
+        a2de.fit(X_train, y_train, data.features, data.className, data.states, w, true, smoothing);
+        for (const auto& instance : fold.X_test) answers.push_back(a2de.predict_proba(instance));
+        return answers;
+    }
+}
+TEST_CASE("The smoothing of the engines does not depend on the scale of the weights", "[Oracle][Smoothing]")
+{
+    // The same weights multiplied by any constant give the same answers:
+    // adding up to 1, to the number of instances or to anything else
+    std::string dataset = GENERATE("iris", "glass", "diabetes");
+    std::string engine = GENERATE("XSpode", "XSp2de", "Xaode", "Xaode2de");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::additive(0.5),
+        bayesnet::Smoothing::mEstimate(), bayesnet::Smoothing::mEstimate(3.0));
+    INFO(dataset << " " << engine << " " << smoothing.toString());
+    auto fold = load_fold(dataset);
+    const size_t n = fold.X_train.size();
+    auto reference = engine_answers(engine, fold, scaled_weights(n, 1.0), smoothing);
+    REQUIRE(reference.size() == fold.X_test.size());
+    for (double target : { static_cast<double>(n), 0.01, 12345.0 }) {
+        auto answers = engine_answers(engine, fold, scaled_weights(n, target), smoothing);
+        REQUIRE(answers.size() == reference.size());
+        for (size_t i = 0; i < answers.size(); ++i) {
+            requireDistribution(answers[i], reference[i], 1e-10);
+        }
+    }
+}
+TEST_CASE("Oracle: the engines with weights and the additive smoothing", "[Oracle][Smoothing]")
+{
+    // Weights that are not uniform and do not add up to 1: the pseudocount is
+    // alpha instances, each worth the sum of the weights over N
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
+    const double alpha = GENERATE(1.0, 0.5);
+    auto fold = load_fold(dataset);
+    const size_t n = fold.X_train.size();
+    const double target = GENERATE(1.0, 37.0);
+    auto weights = scaled_weights(n, target == 1.0 ? 1.0 : static_cast<double>(n) * 0.37);
+    const auto smoothing = bayesnet::Smoothing::additive(alpha);
+    INFO(dataset << " alpha " << alpha << " weights adding up to " << (target == 1.0 ? 1.0 : n * 0.37));
+    SECTION("XSpode is a SPODE")
+    {
+        auto proba = engine_answers("XSpode", fold, weights, smoothing);
+        SPnDE oracle({ 1 }, Estimate::ADDITIVE, alpha);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("XSp2de is a SP2DE")
+    {
+        auto proba = engine_answers("XSp2de", fold, weights, smoothing);
+        SPnDE oracle({ 0, 2 }, Estimate::ADDITIVE, alpha);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("Xaode is the sum of the joints of every SPODE")
+    {
+        auto proba = engine_answers("Xaode", fold, weights, smoothing);
+        AnDE oracle(1, Aggregation::JOINT, Estimate::ADDITIVE, alpha, 0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("Xaode2de is the mean of the posteriors of every SP2DE")
+    {
+        auto proba = engine_answers("Xaode2de", fold, weights, smoothing);
+        AnDE oracle(2, Aggregation::POSTERIOR, Estimate::ADDITIVE, alpha, 0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+}
+TEST_CASE("Oracle: XA1DE adds one instance to every cell", "[Oracle][Smoothing]")
+{
+    // XA1DE trains with weights of 1. In 1.5.1 its pseudocount was 1/N of an
+    // instance; with the scale rule alpha = 1 is one instance per cell, and
+    // XA1DE is the AODE of the oracle: the sum of the joints of every SPODE.
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
+    auto fold = load_fold(dataset);
+    auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+    bayesnet::XA1DE clf;
+    clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, bayesnet::Smoothing::additive());
+    auto X_test = columns(fold.X_test, fold.cardinality.size());
+    auto proba = clf.predict_proba(X_test);
+    AnDE oracle(1, Aggregation::JOINT, Estimate::ADDITIVE, 1.0, 0);
+    oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+    for (size_t i = 0; i < fold.X_test.size(); ++i) {
+        requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+    }
+    // What 1.5.1 gave is alpha = 1/N
+    bayesnet::XA1DE old;
+    old.fit(data.X_train, data.y_train, data.features, data.className, data.states, bayesnet::Smoothing::additive(1.0 / fold.X_train.size()));
+    auto probaOld = old.predict_proba(X_test);
+    AnDE oracleOld(1, Aggregation::JOINT, Estimate::ADDITIVE, 1.0 / fold.X_train.size(), 0);
+    oracleOld.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+    for (size_t i = 0; i < fold.X_test.size(); ++i) {
+        requireDistribution(probaOld[i], oracleOld.posterior(fold.X_test[i]), WEKA);
     }
 }
 

@@ -220,8 +220,8 @@ void XSp2de::addSample(const std::vector<int> &instance, double weight)
 // The formula is in bayesnet::Smoothing.
 double XSp2de::smoothingPseudocount(int cardinality) const
 {
-  // The pseudocount still assumes weights that add up to 1
-  return smoothing_.cell(cardinality, 1.0, static_cast<double>(m));
+  // In units of weight
+  return smoothing_.cell(cardinality, weightSum_, static_cast<double>(m));
 }
 
 // --------------------------------------
@@ -231,6 +231,7 @@ void XSp2de::computeProbabilities()
 {
   double totalCount = std::accumulate(classCounts_.begin(),
                                       classCounts_.end(), 0.0);
+  weightSum_ = totalCount;
 
   // classPriors_
   classPriors_.assign(statesClass_, 0.0);
