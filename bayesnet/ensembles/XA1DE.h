@@ -18,7 +18,7 @@ namespace bayesnet {
         std::string getVersion() override { return version; };
     protected:
         void buildModel(const torch::Tensor& weights) override {};
-        void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing_t smoothing) override;
+        void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
     private:
         std::string version = "1.0.1";
     };

@@ -22,7 +22,7 @@ namespace bayesnet {
         }
         return sum;
     }
-    void Ensemble::trainModel(const torch::Tensor& weights, const Smoothing_t smoothing)
+    void Ensemble::trainModel(const torch::Tensor& weights, const Smoothing& smoothing)
     {
         n_models = models.size();
         for (auto i = 0; i < n_models; ++i) {

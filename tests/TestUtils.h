@@ -37,7 +37,7 @@ public:
     bool discretize;
     int num_samples = 0;
     bool shuffle = false;
-    bayesnet::Smoothing_t smoothing = bayesnet::Smoothing_t::ORIGINAL;
+    bayesnet::Smoothing smoothing = bayesnet::Smoothing::additive();
 private:
     std::string to_string()
     {

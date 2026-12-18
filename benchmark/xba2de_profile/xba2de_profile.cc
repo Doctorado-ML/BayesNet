@@ -327,14 +327,14 @@ static json profileXSp2de(const Case& c, int reps)
         bayesnet::XSp2de model(0, 1);
         auto ds = c.dataset.clone();
         auto states = c.states;
-        model.fit(ds, c.features, c.className, states, weights, bayesnet::Smoothing_t::ORIGINAL);
+        model.fit(ds, c.features, c.className, states, weights, bayesnet::Smoothing::additive());
     });
 
     bayesnet::XSp2de fitted(0, 1);
     {
         auto ds = c.dataset.clone();
         auto states = c.states;
-        fitted.fit(ds, c.features, c.className, states, weights, bayesnet::Smoothing_t::ORIGINAL);
+        fitted.fit(ds, c.features, c.className, states, weights, bayesnet::Smoothing::additive());
     }
     out["predict_s"] = timeIt(reps, [&] {
         auto Xc = X;
@@ -353,7 +353,7 @@ static json profileXba2de(const Case& c, const json& hyper)
     if (!hyper.empty()) clf.setHyperparameters(hyper);
 
     auto t0 = clk::now();
-    clf.fit(ds, c.features, c.className, states, bayesnet::Smoothing_t::ORIGINAL);
+    clf.fit(ds, c.features, c.className, states, bayesnet::Smoothing::additive());
     double elapsed = secs(t0, clk::now());
 
     // Score on the full original dataset: deterministic, and sensitive to any

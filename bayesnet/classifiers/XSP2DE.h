@@ -18,7 +18,7 @@ class XSp2de : public Classifier {
   public:
     XSp2de(int spIndex1, int spIndex2);
     void setHyperparameters(const nlohmann::json &hyperparameters_) override;
-    void fitx(torch::Tensor &X, torch::Tensor &y, torch::Tensor &weights_, const Smoothing_t smoothing);
+    void fitx(torch::Tensor &X, torch::Tensor &y, torch::Tensor &weights_, const Smoothing& smoothing);
     std::vector<double> predict_proba(const std::vector<int> &instance) const;
     std::vector<std::vector<double>> predict_proba(std::vector<std::vector<int>> &test_data) override;
     int predict(const std::vector<int> &instance) const;
@@ -61,15 +61,15 @@ class XSp2de : public Classifier {
 
   protected:
     void buildModel(const torch::Tensor &weights) override;
-    void trainModel(const torch::Tensor &weights, const bayesnet::Smoothing_t smoothing) override;
+    void trainModel(const torch::Tensor &weights, const bayesnet::Smoothing& smoothing) override;
 
   private:
     void addSample(const std::vector<int> &instance, double weight);
     void normalize(std::vector<double> &v) const;
     void computeProbabilities();
     // Per-cell smoothing pseudocount for a table whose distributed variable has
-    // `cardinality` states. ORIGINAL (1/m) and LAPLACE (1) ignore cardinality;
-    // CESTNIK is the m-estimate (m=1, uniform prior) => 1/cardinality.
+    // `cardinality` states: ADDITIVE ignores the cardinality, M_ESTIMATE shares
+    // its mass among the cells.
     double smoothingPseudocount(int cardinality) const;
 
     int superParent1_;
@@ -78,7 +78,7 @@ class XSp2de : public Classifier {
     int statesClass_;
     // Smoothing strategy chosen at fit time; the actual per-cell pseudocount is
     // derived from it and the table cardinality (see smoothingPseudocount).
-    bayesnet::Smoothing_t smoothing_;
+    bayesnet::Smoothing smoothing_;
     // If true, model the two superparents jointly P(sp1,sp2|c) (classic A2DE),
     // instead of as independent factors P(sp1|c)*P(sp2|c). This is the parent
     // layer where BoostA2DE departs from BoostAODE.

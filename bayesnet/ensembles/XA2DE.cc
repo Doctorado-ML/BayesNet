@@ -24,7 +24,7 @@ namespace bayesnet {
         }
         Classifier::setHyperparameters(hyperparameters);
     }
-    void XA2DE::trainModel(const torch::Tensor& weights, const bayesnet::Smoothing_t smoothing)
+    void XA2DE::trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing)
     {
         auto X = TensorUtils::to_matrix(dataset.slice(0, 0, dataset.size(0) - 1));
         auto y = TensorUtils::to_vector<int>(dataset.index({ -1, "..." }));

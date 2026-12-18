@@ -65,6 +65,7 @@ make conan-clean
 - A2DE, BoostA2DE, BoostAODE, XSPODE, XSPnDE, XBAODE, XBA2DE
 - Classifier, Ensemble, FeatureSelection, Metrics, Models
 - Network, Node, MST, Modules, Threads, XA1DE, XA2DE
+- Smoothing: the smoothing object passed to `fit` (`bayesnet::Smoothing`)
 - Golden: regression net against the values of 1.5.1 (`tests/data/golden`, see `tests/README.md`). Regenerate with `make golden` only when a change of behaviour is intended, in a commit of its own
 
 ## Code Architecture

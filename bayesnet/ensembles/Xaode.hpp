@@ -51,7 +51,7 @@ namespace bayesnet {
         //
         // Internally, in COUNTS mode, data_ accumulates raw counts, then
         // computeProbabilities(...) normalizes them into conditionals.
-        void fit(std::vector<std::vector<int>>& X, std::vector<int>& y, const std::vector<std::string>& features, const std::string& className, std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const bool all_parents, const bayesnet::Smoothing_t smoothing)
+        void fit(std::vector<std::vector<int>>& X, std::vector<int>& y, const std::vector<std::string>& features, const std::string& className, std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const bool all_parents, const bayesnet::Smoothing& smoothing)
         {
             int num_instances = X[0].size();
             nFeatures_ = X.size();
@@ -116,16 +116,8 @@ namespace bayesnet {
                 instance[nFeatures_] = y[n_instance];
                 addSample(instance, weights[n_instance].item<double>());
             }
-            switch (smoothing) {
-                case bayesnet::Smoothing_t::ORIGINAL:
-                    alpha_ = 1.0 / num_instances;
-                    break;
-                case bayesnet::Smoothing_t::LAPLACE:
-                    alpha_ = 1.0;
-                    break;
-                default:
-                    alpha_ = 0.0; // No smoothing 
-            }
+            smoothing_ = smoothing;
+            numInstances_ = num_instances;
             initializer_ = std::numeric_limits<double>::max() / (nFeatures_ * nFeatures_);
             computeProbabilities();
         }
@@ -204,6 +196,12 @@ namespace bayesnet {
         //  2) compute p(x_i=si | c) => classFeatureProbs_
         //  3) compute p(x_j=sj | c, x_i=si) => data_ (for i<j) dataOpp_ (for i>j)
         //
+        // Per-cell pseudocount of a table whose distributed variable has
+        // `cardinality` states. It still assumes weights that add up to 1
+        double smoothingPseudocount(int cardinality) const
+        {
+            return smoothing_.cell(cardinality, 1.0, static_cast<double>(numInstances_));
+        }
         void computeProbabilities()
         {
             if (matrixState_ != MatrixState::COUNTS) {
@@ -218,8 +216,9 @@ namespace bayesnet {
                     classPriors_[c] = unif;
                 }
             } else {
+                const double a = smoothingPseudocount(statesClass_);
                 for (int c = 0; c < statesClass_; ++c) {
-                    classPriors_[c] = (classCounts_[c] + alpha_) / (totalCount + alpha_ * statesClass_);
+                    classPriors_[c] = (classCounts_[c] + a) / (totalCount + a * statesClass_);
                 }
             }
             // (2) p(x_i=si | c) => classFeatureProbs_
@@ -227,29 +226,32 @@ namespace bayesnet {
             double denom;
             for (int feature = 0; feature < nFeatures_; ++feature) {
                 sf = states_[feature];
+                const double a = smoothingPseudocount(sf);
                 for (int c = 0; c < statesClass_; ++c) {
-                    denom = classCounts_[c] + alpha_ * sf;
+                    denom = classCounts_[c] + a * sf;
                     for (int sf_value = 0; sf_value < sf; ++sf_value) {
                         idx = (featureClassOffset_[feature] + sf_value) * statesClass_ + c;
-                        classFeatureProbs_[idx] = (classFeatureCounts_[idx] + alpha_) / denom;
+                        classFeatureProbs_[idx] = (classFeatureCounts_[idx] + a) / denom;
                     }
                 }
             }
             // getCountFromTable(int classVal, int pIndex, int childIndex)
             // (3) p(x_c=sc | c, x_p=sp) => data_(parent,sp,child,sc,c)
             // (3) p(x_p=sp | c, x_c=sc) => dataOpp_(child,sc,parent,sp,c)
-            //                    C(x_c, x_p, c) + alpha_
+            //                    C(x_c, x_p, c) + a
             // P(x_p | x_c, c) = -----------------------------------
-            //                           C(x_c, c) + alpha_
+            //                           C(x_c, c) + a |X_p|
             double pcc_count, pc_count, cc_count;
             double conditionalProb, oppositeCondProb;
             int part1, part2, p1, part2_class, p1_class;
             for (int parent = 1; parent < nFeatures_; ++parent) {
+                const double aParent = smoothingPseudocount(states_[parent]);
                 for (int sp = 0; sp < states_[parent]; ++sp) {
                     p1 = featureClassOffset_[parent] + sp;
                     part1 = pairOffset_[p1];
                     p1_class = p1 * statesClass_;
                     for (int child = 0; child < parent; ++child) {
+                        const double aChild = smoothingPseudocount(states_[child]);
                         for (int sc = 0; sc < states_[child]; ++sc) {
                             part2 = featureClassOffset_[child] + sc;
                             part2_class = part2 * statesClass_;
@@ -262,10 +264,10 @@ namespace bayesnet {
                                 // Child, Class count
                                 cc_count = classFeatureCounts_[part2_class + c];
                                 // p(x_c=sc | c, x_p=sp)
-                                conditionalProb = (pcc_count + alpha_) / (pc_count + alpha_ * states_[child]);
+                                conditionalProb = (pcc_count + aChild) / (pc_count + aChild * states_[child]);
                                 data_[idx] = conditionalProb;
                                 // p(x_p=sp | c, x_c=sc)
-                                oppositeCondProb = (pcc_count + alpha_) / (cc_count + alpha_ * states_[parent]);
+                                oppositeCondProb = (pcc_count + aParent) / (cc_count + aParent * states_[parent]);
                                 dataOpp_[idx] = oppositeCondProb;
                             }
                         }
@@ -489,7 +491,8 @@ namespace bayesnet {
 
         MatrixState matrixState_;
 
-        double alpha_ = 1.0; // Laplace smoothing
+        bayesnet::Smoothing smoothing_;
+        int numInstances_ = 0;
         double initializer_ = 1.0;
         std::vector<int> active_parents;
     };

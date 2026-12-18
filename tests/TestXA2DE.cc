@@ -95,9 +95,9 @@ TEST_CASE("CESTNIK smoothing runs and differs from ORIGINAL", "[XA2DE]")
 {
     auto raw = RawDatasets("glass", true);
     auto clf1 = bayesnet::XA2DE();
-    clf1.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::ORIGINAL);
+    clf1.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing::additive());
     auto clf2 = bayesnet::XA2DE();
-    clf2.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::CESTNIK);
+    clf2.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing::mEstimate(raw.nSamples));
     REQUIRE(clf1.score(raw.Xv, raw.yv) > 0.5);
     REQUIRE(clf2.score(raw.Xv, raw.yv) > 0.5);
     REQUIRE(clf1.score(raw.Xv, raw.yv) != clf2.score(raw.Xv, raw.yv));

@@ -65,7 +65,7 @@ void XBA2DE::setHyperparameters(const nlohmann::json& hyperparameters_) {
     // Hand off the rest to the boosting base.
     Boost::setHyperparameters(hyperparameters);
 }
-void XBA2DE::trainModel(const torch::Tensor &weights, const Smoothing_t smoothing) {
+void XBA2DE::trainModel(const torch::Tensor &weights, const Smoothing& smoothing) {
     //
     // Logging setup
     //

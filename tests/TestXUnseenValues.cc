@@ -126,8 +126,8 @@ TEST_CASE("Xaode: a value unseen in training has its own cell", "[XA1DE]")
 {
     auto a = makeData(false), b = makeData(true);
     bayesnet::Xaode ma, mb;
-    ma.fit(a.X, a.y, a.features, a.className, a.states, uniformWeights(), true, bayesnet::Smoothing_t::ORIGINAL);
-    mb.fit(b.X, b.y, b.features, b.className, b.states, uniformWeights(), true, bayesnet::Smoothing_t::ORIGINAL);
+    ma.fit(a.X, a.y, a.features, a.className, a.states, uniformWeights(), true, bayesnet::Smoothing::additive());
+    mb.fit(b.X, b.y, b.features, b.className, b.states, uniformWeights(), true, bayesnet::Smoothing::additive());
     REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
     requireSamePosteriors(posteriors(ma, a.Xtest), posteriors(mb, b.Xtest));
     // a value outside the states map is rejected instead of read out of range
@@ -141,8 +141,8 @@ TEST_CASE("Xaode2de: a value unseen in training has its own cell", "[XA2DE]")
 {
     auto a = makeData(false), b = makeData(true);
     bayesnet::Xaode2de ma, mb;
-    ma.fit(a.X, a.y, a.features, a.className, a.states, uniformWeights(), true, bayesnet::Smoothing_t::ORIGINAL);
-    mb.fit(b.X, b.y, b.features, b.className, b.states, uniformWeights(), true, bayesnet::Smoothing_t::ORIGINAL);
+    ma.fit(a.X, a.y, a.features, a.className, a.states, uniformWeights(), true, bayesnet::Smoothing::additive());
+    mb.fit(b.X, b.y, b.features, b.className, b.states, uniformWeights(), true, bayesnet::Smoothing::additive());
     REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
     requireSamePosteriors(posteriors(ma, a.Xtest), posteriors(mb, b.Xtest));
     auto bad = instance(a.Xtest, 0);
@@ -157,8 +157,8 @@ TEST_CASE("XSpode: a value unseen in training has its own cell", "[XSPODE]")
     for (int sp : { 0, 1 }) {
         INFO("superparent " << sp);
         bayesnet::XSpode ma(sp), mb(sp);
-        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing_t::ORIGINAL);
-        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing_t::ORIGINAL);
+        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing::additive());
+        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing::additive());
         REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
         REQUIRE(ma.getNumberOfStates() == bayesnet::XSpode::cellsOfSpode(kMapCard, 2, sp));
         requireSamePosteriors(posteriors(ma, a.Xtest), posteriors(mb, b.Xtest));
@@ -174,8 +174,8 @@ TEST_CASE("XSp2de: a value unseen in training has its own cell", "[XSP2DE]")
     for (auto [p, q] : std::vector<std::pair<int, int>>{ { 0, 1 }, { 1, 2 } }) {
         INFO("superparents " << p << ", " << q);
         bayesnet::XSp2de ma(p, q), mb(p, q);
-        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing_t::ORIGINAL);
-        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing_t::ORIGINAL);
+        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing::additive());
+        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing::additive());
         REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
         REQUIRE(ma.getNumberOfStates() == bayesnet::XSp2de::cellsOfSp2de(kMapCard, 2, p, q));
         requireSamePosteriors(posteriors(ma, a.Xtest), posteriors(mb, b.Xtest));
@@ -190,15 +190,15 @@ TEST_CASE("XA1DE and XA2DE: a value unseen in training has its own cell", "[XA1D
     auto a = makeData(false), b = makeData(true);
     {
         bayesnet::XA1DE ma, mb;
-        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing_t::ORIGINAL);
-        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing_t::ORIGINAL);
+        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing::additive());
+        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing::additive());
         REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
         requireSamePosteriors(ma.predict_proba(a.Xtest), mb.predict_proba(b.Xtest));
     }
     {
         bayesnet::XA2DE ma, mb;
-        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing_t::ORIGINAL);
-        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing_t::ORIGINAL);
+        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing::additive());
+        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing::additive());
         REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
         requireSamePosteriors(ma.predict_proba(a.Xtest), mb.predict_proba(b.Xtest));
     }
@@ -211,16 +211,16 @@ TEST_CASE("XBAODE and XBA2DE: a value unseen in training has its own cell", "[XB
     auto a = makeData(false), b = makeData(true);
     {
         bayesnet::XBAODE ma, mb;
-        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing_t::ORIGINAL);
-        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing_t::ORIGINAL);
+        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing::additive());
+        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing::additive());
         REQUIRE(ma.getNumberOfNodes() == mb.getNumberOfNodes());
         REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
         requireSamePosteriors(ma.predict_proba(a.Xtest), mb.predict_proba(b.Xtest));
     }
     {
         bayesnet::XBA2DE ma, mb;
-        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing_t::ORIGINAL);
-        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing_t::ORIGINAL);
+        ma.fit(a.X, a.y, a.features, a.className, a.states, bayesnet::Smoothing::additive());
+        mb.fit(b.X, b.y, b.features, b.className, b.states, bayesnet::Smoothing::additive());
         REQUIRE(ma.getNumberOfNodes() == mb.getNumberOfNodes());
         REQUIRE(ma.getNumberOfStates() == mb.getNumberOfStates());
         requireSamePosteriors(ma.predict_proba(a.Xtest), mb.predict_proba(b.Xtest));

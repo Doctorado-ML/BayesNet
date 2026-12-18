@@ -12,6 +12,7 @@
 #include "bayesnet/classifiers/XSPODE.h"
 #include "TestUtils.h"
 #include <algorithm>
+#include <cmath>
 
 // Cardinalities as the X engines derive them from the data (max value + 1),
 // features first and the class apart, to compute the expected number of cells.
@@ -38,4 +39,37 @@ TEST_CASE("Fit and Score", "[XA1DE]")
     REQUIRE(clf.getClassNumStates() == 6);
     REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.82243).epsilon(raw.epsilon));
     REQUIRE(clf.getVersion() == "1.0.1");
+}
+TEST_CASE("M_ESTIMATE smooths every table of XA1DE", "[XA1DE]")
+{
+    // The engine of 1.5.1 had no case for CESTNIK and fell back to no
+    // smoothing, which on glass ends in "Can't normalize array. Sum is NaN".
+    // With the smoothing object every table is smoothed with its own
+    // cardinality.
+    auto raw = RawDatasets("glass", true);
+    auto probabilities = [&](const bayesnet::Smoothing& smoothing) {
+        auto clf = bayesnet::XA1DE();
+        clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, smoothing);
+        return clf.predict_proba(raw.Xv);
+    };
+    auto distance = [](const std::vector<std::vector<double>>& a, const std::vector<std::vector<double>>& b) {
+        double d = 0.0;
+        for (size_t i = 0; i < a.size(); ++i)
+            for (size_t j = 0; j < a[i].size(); ++j)
+                d = std::max(d, std::abs(a[i][j] - b[i][j]));
+        return d;
+    };
+    auto mEstimate = probabilities(bayesnet::Smoothing::mEstimate(raw.nSamples));
+    auto additive = probabilities(bayesnet::Smoothing::additive(raw.nSamples));
+    REQUIRE(mEstimate.size() == static_cast<size_t>(raw.nSamples));
+    for (const auto& row : mEstimate) {
+        double sum = 0.0;
+        for (double p : row) {
+            REQUIRE(std::isfinite(p));
+            sum += p;
+        }
+        REQUIRE(sum == Catch::Approx(1.0).epsilon(1e-9));
+    }
+    // It is not the additive smoothing: the mass is shared among the cells
+    REQUIRE(distance(additive, mEstimate) > 1e-3);
 }

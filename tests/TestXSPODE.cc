@@ -93,7 +93,7 @@ TEST_CASE("Laplace predict", "[XSPODE]") {
   for (int i = 0; i < 4; ++i) {
     auto clf = bayesnet::XSpode(0);
     clf.setHyperparameters({ {"parent", i} });
-    clf.fit(raw.Xt, raw.yt, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::LAPLACE);
+    clf.fit(raw.Xt, raw.yt, raw.features, raw.className, raw.states, bayesnet::Smoothing::additive(raw.nSamples));
     REQUIRE(clf.getNumberOfNodes() == 5);
     REQUIRE(clf.getNumberOfEdges() == 9);
     REQUIRE(clf.getNotes().size() == 0);
@@ -113,7 +113,7 @@ TEST_CASE("Test instance predict", "[XSPODE]")
 {
     auto raw = RawDatasets("iris", true);
     auto clf = bayesnet::XSpode(0);
-    clf.fit(raw.Xt, raw.yt, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::ORIGINAL);
+    clf.fit(raw.Xt, raw.yt, raw.features, raw.className, raw.states, bayesnet::Smoothing::additive());
     // {1,2,3,4} lies outside the states of iris (petalwidth has 3): it used to be
     // read out of range and is now rejected (BayesNet#47).
     REQUIRE_THROWS_AS(clf.predict(std::vector<int>({1,2,3,4})), std::out_of_range);
@@ -121,7 +121,7 @@ TEST_CASE("Test instance predict", "[XSPODE]")
     REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.973333359f));
     // CESTNIK is a real m-estimate (m=1, uniform prior), not a silent no-op: it
     // smooths like the other strategies and classifies this instance as ORIGINAL.
-    clf.fit(raw.Xt, raw.yt, raw.features, raw.className, raw.states, bayesnet::Smoothing_t::CESTNIK);
+    clf.fit(raw.Xt, raw.yt, raw.features, raw.className, raw.states, bayesnet::Smoothing::mEstimate(raw.nSamples));
     REQUIRE(clf.predict(std::vector<int>({1,2,2,2})) == 2);
     REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.966666639f));
 }
@@ -130,7 +130,7 @@ TEST_CASE("Test to_string and fitx", "[XSPODE]")
   auto raw = RawDatasets("iris", true);
   auto clf = bayesnet::XSpode(0);
   auto weights = torch::full({raw.Xt.size(1)}, 1.0 / raw.Xt.size(1), torch::kFloat64);
-  clf.fitx(raw.Xt, raw.yt, weights, bayesnet::Smoothing_t::ORIGINAL);
+  clf.fitx(raw.Xt, raw.yt, weights, bayesnet::Smoothing::additive());
   REQUIRE(clf.getNumberOfNodes() == 5);
   REQUIRE(clf.getNumberOfEdges() == 9);
   REQUIRE(clf.getNotes().size() == 0);

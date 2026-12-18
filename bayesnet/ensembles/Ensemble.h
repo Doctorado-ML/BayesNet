@@ -41,7 +41,7 @@ namespace bayesnet {
             return output;
         }
     protected:
-        void trainModel(const torch::Tensor& weights, const Smoothing_t smoothing) override;
+        void trainModel(const torch::Tensor& weights, const Smoothing& smoothing) override;
         torch::Tensor predict_average_voting(torch::Tensor& X);
         std::vector<std::vector<double>> predict_average_voting(std::vector<std::vector<int>>& X);
         torch::Tensor predict_average_proba(torch::Tensor& X);

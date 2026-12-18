@@ -14,7 +14,7 @@
 
 namespace bayesnet {
     XBAODE::XBAODE() : Boost(false) {}
-    std::vector<int> XBAODE::initializeModels(const Smoothing_t smoothing)
+    std::vector<int> XBAODE::initializeModels(const Smoothing& smoothing)
     {
         torch::Tensor weights_ = torch::full({ m }, 1.0 / m, torch::kFloat64);
         std::vector<int> featuresSelected = featureSelection(weights_);
@@ -27,7 +27,7 @@ namespace bayesnet {
             std::to_string(features.size()) + " with " + select_features_algorithm);
         return featuresSelected;
     }
-    void XBAODE::trainModel(const torch::Tensor& weights, const bayesnet::Smoothing_t smoothing)
+    void XBAODE::trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing)
     {
         X_train_ = TensorUtils::to_matrix(X_train);
         y_train_ = TensorUtils::to_vector<int>(y_train);
