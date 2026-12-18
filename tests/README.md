@@ -89,23 +89,23 @@ The oracle is trusted because it agrees with three things that do not depend on 
 
 And it is used on the library: `XSpode`, `XSp2de` and `XA2DE` of 1.5.1 with the `ORIGINAL` smoothing give, to 1e-9, what the oracle gives with `ADDITIVE` alpha = 1 (and the mean of posteriors, for `XA2DE`). Since 2.0.0 (`[Oracle][Smoothing]`), with weights of any scale: the four engines (`XSpode`, `XSp2de`, `Xaode`, `Xaode2de`) agree with the oracle to 1e-9 with `ADDITIVE` and with `M_ESTIMATE`, whose root is the joint of the class and the superparents; they give the values computed by hand for the m-estimate (1e-12); and with `M_ESTIMATE` m = 1 `Xaode` gives what the A1DE of Weka gives and `XSpode` and `XSp2de` what Weka gives for a single superparent (1e-9). The library has no frequency limit yet, so the test instances with a value (or a pair of values, for `sp2de_root`) that does not appear in train are not compared with Weka. `XA1DE` trains with weights of 1 and is the AODE of the oracle; what it gave in 1.5.1 is alpha = 1/N.
 
-The engine of `XA1DE` in logarithms (`[Oracle][XA1DE]`): the same answers as the oracle where the joints are out of the range of a double; a distribution without smoothing; a value never seen in train, a feature with a single state, a fold without one of the classes and an exact tie (which goes to the first class); the invariants of the algorithm; and every SPODE of the engine against the `XSpode` with that superparent.
+The engine of `XA1DE` in logarithms (`[Oracle][XA1DE]`): the same answers as the oracle where the joints are out of the range of a double; a distribution without smoothing; a value never seen in train, a feature with a single state, a fold without one of the classes and an exact tie (which goes to the first class); the invariants of the algorithm; and every SPODE of the engine against the `XSpode` with that superparent. The frequency limit (`min_frequency`): by hand, against the oracle with several limits and weights that are not uniform, and the oracle, the engine and `XA1DE` against the A1DE of Weka with limits of 1, 30 and 1,000,000.
 
 ## Reference data
 
 ### Folds and answers of Weka (`tests/data/weka`)
 
-One file per dataset: a discretized train and test, and the class distribution that the A1DE and the A2DE of Weka 3.9.3 (package AnDE 1.2.1, by N. Zaidi; default options) give for every test instance. Also what Weka gives for a single superparent without children, which is the root of the model alone: its A1DE on the first feature (`spode_root`) and its A2DE on the first two (`sp2de_root`). The fold is fold 0 of `folding::StratifiedKFold(5, y, 271)` of the dataset of `tests/data`, discretized with mdlp on the whole dataset by `RawDatasets`. The data is stored, and not computed again by the tests, so that the reference does not depend on the discretization giving the same cut points on every platform. `tests/weka/generate.sh` writes the files (it needs Java, Weka and the AnDE package; it is not part of the suite) with `tests/weka/WekaAnDE.java`.
+One file per dataset: a discretized train and test, and the class distribution that the A1DE and the A2DE of Weka 3.9.3 (package AnDE 1.2.1, by N. Zaidi; default options) give for every test instance. Also what Weka gives for a single superparent without children, which is the root of the model alone: its A1DE on the first feature (`spode_root`) and its A2DE on the first two (`sp2de_root`). And its A1DE with two other frequency limits: 30 instances (`a1de_f30`), which leaves some superparents out, and 1,000,000 (`a1de_nb`), which leaves none and is naive Bayes for every instance. The fold is fold 0 of `folding::StratifiedKFold(5, y, 271)` of the dataset of `tests/data`, discretized with mdlp on the whole dataset by `RawDatasets`. The data is stored, and not computed again by the tests, so that the reference does not depend on the discretization giving the same cut points on every platform. `tests/weka/generate.sh` writes the files (it needs Java, Weka and the AnDE package; it is not part of the suite) with `tests/weka/WekaAnDE.java`.
 
 | File | Train / test | Features | Classes | SHA-256 |
 |---|---|---|---|---|
-| `weka/diabetes.json` | 614 / 154 | 8 | 2 | `2fe92b5f1edaea0d73d2e2334ba9e6282fe629289b4d6177a23ee5f3e659472b` |
-| `weka/ecoli.json` | 268 / 68 | 7 | 8 | `6821ef7e85ff59ec773f73147d5f8c7ae2b1454db7f6ebd6338a6371479bf254` |
-| `weka/glass.json` | 172 / 42 | 9 | 6 | `514c0687aa1d9cbfcf884237f43dd092aa7862a85a005c53d3d5cdbde3b4f223` |
-| `weka/heart-statlog.json` | 216 / 54 | 13 | 2 | `0e6c17c5304c3c8a564583f15c1ce615979b83cd125c5108e93eff4d6818e1a3` |
-| `weka/iris.json` | 120 / 30 | 4 | 3 | `9cb7d48e5d2a3ff2d6b1af918f6d6dee344285aceb42d5bf1c9512e5e7726c64` |
-| `weka/liver-disorders.json` | 276 / 69 | 6 | 2 | `5fda3aae662e1fae5b95f91a530d09cd82ee10f7d68f894ac88b0efbde67831b` |
-| `weka/spambase.json` | 3680 / 921 | 57 | 2 | `0a293959a6a78faa538ad5180479fce01f3daea1e002caa5f0266e0eeec3a667` |
+| `weka/diabetes.json` | 614 / 154 | 8 | 2 | `2511a8882806cfbcc72326fa7c6d04171575873cd630fae837c81c0e8924f30e` |
+| `weka/ecoli.json` | 268 / 68 | 7 | 8 | `5bf4c3fc7935f2d797465961d70cf993506badcc78b6289febda2728b1183edc` |
+| `weka/glass.json` | 172 / 42 | 9 | 6 | `ffd8128fb06fbd314f4df5b546e15b0f8400e2f4821dd2436afd35d6acbcacf5` |
+| `weka/heart-statlog.json` | 216 / 54 | 13 | 2 | `7bc54be4278d90bd605e08a531611002faeabccae6607ed2c629ded44a74dd9a` |
+| `weka/iris.json` | 120 / 30 | 4 | 3 | `0e2055d505e714563b0e6cd65ac3a8104a9e0ec0d627b2640514c78e965232a5` |
+| `weka/liver-disorders.json` | 276 / 69 | 6 | 2 | `b7910086a461d4bf7b869713105d0556815c0df75a26bd72eb41a1fcd7f8aa2a` |
+| `weka/spambase.json` | 3680 / 921 | 57 | 2 | `3ef19e3381a053173dd853edeb247375935107f8a1522f98d91b92f094c3e046` |
 
 ### Measures of the BoostA2DE experiment audit (`tests/data/audit`)
 

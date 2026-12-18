@@ -42,8 +42,9 @@ namespace bayesnet {
         void add_active_parents(const std::vector<int>& active_parents);
         void add_active_parent(int parent);
         void remove_last_parent();
-        // No hyperparameters: anything but the empty object is rejected. Not
-        // those of Boost either, which this class inherits and does not use
+        // No hyperparameters of its own: anything but the empty object is
+        // rejected. Not those of Boost either, which this class inherits and
+        // does not use
         void setHyperparameters(const nlohmann::json& hyperparameters_) override
         {
             Classifier::setHyperparameters(hyperparameters_);

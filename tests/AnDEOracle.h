@@ -255,7 +255,8 @@ namespace ande_oracle {
         {
             std::vector<const SPnDE*> valid;
             for (const auto& model : models_) {
-                if (model.parentsFrequency(x) >= minFrequency_) {
+                // Naive Bayes has no superparents for the limit to look at
+                if (model.parents().empty() || model.parentsFrequency(x) >= minFrequency_) {
                     valid.push_back(&model);
                 }
             }

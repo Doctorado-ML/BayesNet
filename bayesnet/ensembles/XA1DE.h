@@ -13,14 +13,20 @@
 namespace bayesnet {
     class XA1DE : public ExpClf {
     public:
-        XA1DE() = default;
+        XA1DE();
         virtual ~XA1DE() override = default;
         std::string getVersion() override { return version; };
+        // min_frequency: a SPODE takes part in the prediction of an instance
+        // only if the value of its superparent appears in at least that many
+        // training instances; with none left, the prediction is naive Bayes.
+        // 1 by default, as the A1DE of Weka; 0 is no limit
+        void setHyperparameters(const nlohmann::json& hyperparameters_) override;
     protected:
         void buildModel(const torch::Tensor& weights) override {};
         void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
     private:
         std::string version = "1.0.1";
+        long min_frequency_ = 1;
     };
 }
 #endif // XA1DE_H

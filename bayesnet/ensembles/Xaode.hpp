@@ -108,6 +108,8 @@ namespace bayesnet {
 
             classFeatureCounts_.assign(feature_offset * statesClass_, 0.0);
             classFeatureProbs_.assign(feature_offset * statesClass_, 0.0);
+            naiveBayesLogs_.assign(feature_offset * statesClass_, 0.0);
+            valueFrequency_.assign(feature_offset, 0);
 
             matrixState_ = MatrixState::COUNTS;
             //
@@ -117,6 +119,9 @@ namespace bayesnet {
             for (int n_instance = 0; n_instance < num_instances; n_instance++) {
                 for (int feature = 0; feature < nFeatures_; feature++) {
                     instance[feature] = X[feature][n_instance];
+                    // Instances with every value, whatever their weight: what
+                    // the frequency limit looks at
+                    valueFrequency_[featureClassOffset_[feature] + instance[feature]] += 1;
                 }
                 instance[nFeatures_] = y[n_instance];
                 addSample(instance, weights[n_instance].item<double>());
@@ -250,6 +255,16 @@ namespace bayesnet {
                     for (int sf_value = 0; sf_value < sf; ++sf_value) {
                         idx = (featureClassOffset_[feature] + sf_value) * statesClass_ + c;
                         classFeatureProbs_[idx] = logPrior + logProbability(classFeatureCounts_[idx] + a, denom);
+                    }
+                }
+                // Naive Bayes, the answer when the frequency limit leaves no
+                // superparent: log p(x_i=si | c), a table per feature with
+                // either smoothing
+                const double aFeature = smoothingPseudocount(sf);
+                for (int c = 0; c < statesClass_; ++c) {
+                    for (int sf_value = 0; sf_value < sf; ++sf_value) {
+                        idx = (featureClassOffset_[feature] + sf_value) * statesClass_ + c;
+                        naiveBayesLogs_[idx] = logProbability(classFeatureCounts_[idx] + aFeature, classCounts_[c] + aFeature * sf);
                     }
                 }
             }
@@ -391,12 +406,26 @@ namespace bayesnet {
         {
             auto probs = std::vector<double>(statesClass_, 0.0);
             checkInstanceRange(instance, states_, nFeatures_, features_, "Xaode::predict_proba");
-            const auto active = activeMask();
+            // The SPODEs that take part: active, with some significance and,
+            // with a frequency limit, with a superparent value that appears in
+            // at least that many training instances
+            auto valid = activeMask();
+            bool any = false;
+            for (int feature = 0; feature < nFeatures_; ++feature) {
+                if (valid[feature] && (significance_models_[feature] <= 0.0
+                    || valueFrequency_[featureClassOffset_[feature] + instance[feature]] < minFrequency_)) {
+                    valid[feature] = 0;
+                }
+                any = any || valid[feature];
+            }
+            if (!any && minFrequency_ > 0) {
+                return naiveBayes(instance);
+            }
             std::vector<double> joints(static_cast<size_t>(nFeatures_) * statesClass_, 0.0);
-            logJoints(instance, active, joints);
+            logJoints(instance, valid, joints);
             double top = -std::numeric_limits<double>::infinity();
             for (int feature = 0; feature < nFeatures_; ++feature) {
-                if (!active[feature] || significance_models_[feature] <= 0.0) continue;
+                if (!valid[feature]) continue;
                 for (int c = 0; c < statesClass_; ++c) {
                     top = std::max(top, joints[feature * statesClass_ + c]);
                 }
@@ -404,7 +433,7 @@ namespace bayesnet {
             double sum = 0.0;
             if (std::isfinite(top)) {
                 for (int feature = 0; feature < nFeatures_; ++feature) {
-                    if (!active[feature] || significance_models_[feature] <= 0.0) continue;
+                    if (!valid[feature]) continue;
                     for (int c = 0; c < statesClass_; ++c) {
                         probs[c] += std::exp(joints[feature * statesClass_ + c] - top) * significance_models_[feature];
                     }
@@ -417,6 +446,59 @@ namespace bayesnet {
             }
             for (auto& p : probs) p /= sum;
             return probs;
+        }
+        // -------------------------------------------------------
+        // naiveBayes
+        // -------------------------------------------------------
+        //
+        // P(c | x) ∝ p(c) * ∏_i p(x_i | c), in logarithms. What the A1DE of
+        // Weka answers when the frequency limit leaves no superparent.
+        //
+        std::vector<double> naiveBayes(const std::vector<int>& instance) const
+        {
+            std::vector<double> logs(statesClass_);
+            for (int c = 0; c < statesClass_; ++c) {
+                logs[c] = std::log(classPriors_[c]);
+            }
+            for (int feature = 0; feature < nFeatures_; ++feature) {
+                const int localOffset = (featureClassOffset_[feature] + instance[feature]) * statesClass_;
+                for (int c = 0; c < statesClass_; ++c) {
+                    logs[c] += naiveBayesLogs_[localOffset + c];
+                }
+            }
+            std::vector<double> probs(statesClass_, 1.0 / statesClass_);
+            const double top = *std::max_element(logs.begin(), logs.end());
+            if (!std::isfinite(top)) {
+                return probs;
+            }
+            double sum = 0.0;
+            for (int c = 0; c < statesClass_; ++c) {
+                probs[c] = std::exp(logs[c] - top);
+                sum += probs[c];
+            }
+            for (auto& p : probs) p /= sum;
+            return probs;
+        }
+        // -------------------------------------------------------
+        // Frequency limit
+        // -------------------------------------------------------
+        //
+        // A SPODE takes part in the prediction of an instance only if the value
+        // the instance gives to its superparent appears in at least this many
+        // training instances (Webb et al. 2005; -F in Weka). With no SPODE
+        // left, the prediction is naive Bayes. 0, the default of the engine,
+        // is no limit. It is kept across fits and can be changed after one.
+        //
+        void setMinFrequency(long minFrequency)
+        {
+            if (minFrequency < 0) {
+                throw std::invalid_argument("Xaode: the frequency limit must not be negative");
+            }
+            minFrequency_ = minFrequency;
+        }
+        long getMinFrequency() const
+        {
+            return minFrequency_;
         }
         void normalize(std::vector<double>& probs) const
         {
@@ -510,6 +592,12 @@ namespace bayesnet {
         // Sum of the weights of the training instances: the pseudocount is stated in
         // instances and an instance is worth weightSum_ / m
         double weightSum_ = 0.0;
+        // log p(x_i=si | c) of naive Bayes, the answer without valid superparents
+        std::vector<double> naiveBayesLogs_;
+        // Training instances with x_i=si, and the limit under which the SPODE
+        // of that value does not take part in a prediction (0: no limit)
+        std::vector<long> valueFrequency_;
+        long minFrequency_ = 0;
         // The root tables are estimated as joints p(c, x_i) (m-estimate)
         bool jointRoot_ = false;
         int numInstances_ = 0;

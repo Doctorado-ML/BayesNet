@@ -11,7 +11,12 @@
 // the A1DE of one feature is a SPODE without children and the A2DE of two a
 // SP2DE without children, so what they answer is the root of the model alone.
 //
-// usage: java WekaAnDE a1de|a2de train.arff test.arff out.json [features]
+// With a frequency limit after it, that limit replaces the default of 1 (-F):
+// a superparent takes part only if its value appears in at least that many
+// training instances, and with none left the A1DE answers naive Bayes.
+//
+// usage: java WekaAnDE a1de|a2de train.arff test.arff out.json [features [limit]]
+//        (features 0: all of them)
 import java.io.PrintWriter;
 import weka.classifiers.AbstractClassifier;
 import weka.classifiers.bayes.AveragedNDependenceEstimators.A1DE;
@@ -22,7 +27,7 @@ import weka.core.converters.ConverterUtils.DataSource;
 public class WekaAnDE {
     public static void main(String[] a) throws Exception {
         Instances train = DataSource.read(a[1]), test = DataSource.read(a[2]);
-        if (a.length > 4) {
+        if (a.length > 4 && Integer.parseInt(a[4]) > 0) {
             for (int j = train.numAttributes() - 2; j >= Integer.parseInt(a[4]); j--) {
                 train.deleteAttributeAt(j);
                 test.deleteAttributeAt(j);
@@ -31,6 +36,7 @@ public class WekaAnDE {
         train.setClassIndex(train.numAttributes() - 1);
         test.setClassIndex(test.numAttributes() - 1);
         AbstractClassifier clf = a[0].equals("a1de") ? new A1DE() : new A2DE();
+        if (a.length > 5) clf.setOptions(new String[] { "-F", a[5], "-M", "1.0" });
         clf.buildClassifier(train);
         StringBuilder sb = new StringBuilder("{\"options\":\"" + String.join(" ", clf.getOptions()) + "\",\"proba\":[");
         for (int i = 0; i < test.numInstances(); i++) {
