@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **The classifiers do not change**: they fit their network with weights that add up to 1, where the rule gives what 1.5.1 gave, and the golden regression net passes without regenerating any value. The sum of those weights is 1 only up to rounding, so a probability may move in its last bits.
   - **Changes for whoever calls `Network::fit` with weights that do not add up to 1.** With weights of 1, `Smoothing::additive()` is now one instance per cell (the `LAPLACE` of 1.5.1) and what 1.5.1 gave with `ORIGINAL` is `additive(1.0 / N)`.
 
+### Fixed
+
+- **`XSpode`, `XSp2de` and `XA1DE` kept the counts of their previous fit.** A model of these three that was fitted a second time added the new counts to the old ones: the tables were sized with `resize(n, 0.0)`, which only zeroes the new elements, and the engine of `XA1DE` also kept its probabilities and its list of active parents. They now forget the previous fit, as `XA2DE` and the models on `Network` already did.
+  - The ensembles create a new model for every iteration, so their results do not change and the golden regression net passes without regenerating any value.
+  - `TestBayesModels` fits the same `XSpode` on glass, iris, ecoli and diabetes and had the wrong scores as expected values (iris 0.8533, ecoli 0.6964, diabetes 0.6315). They are now those of `SPODE`, the same model on `Network` (0.9733, 0.8810, 0.8021).
+  - New `TestRefit.cc` (`[Refit]`): `SPODE`, `XSpode`, `XSp2de`, `XA1DE` and `XA2DE` fitted twice, and after other datasets, answer exactly as a new model. Written before the fix and seen failing for the three models.
+
 ### Tests
 
 - `TestBayesNetwork.cc`: a network built by hand with `addNode` and `addEdge` (a node with two parents included) is fitted with the additive smoothing, the m estimate and no smoothing, with uniform and non uniform weights, and compared with values computed on paper (1e-12); its tables do not depend on the scale of the weights. Written before the change and seen failing. `Test Smoothing A` and `Test Smoothing B`, which use weights of 1, keep their expected values with `additive()`, `mEstimate()` and `additive(1.0 / N)`.

@@ -73,17 +73,18 @@ namespace bayesnet {
     }
     statesClass_ = cardinality(states, className, dataset[-1].max().item<int>());
 
-    // Initialize counts
-    classCounts_.resize(statesClass_, 0.0);
+    // Initialize counts. assign and not resize: a model that is fitted again
+    // must not keep the counts of its previous fit
+    classCounts_.assign(statesClass_, 0.0);
     // p(x_sp = spVal | c)
     // We'll store these counts in spFeatureCounts_[spVal * statesClass_ + c].
-    spFeatureCounts_.resize(states_[superParent_] * statesClass_, 0.0);
+    spFeatureCounts_.assign(states_[superParent_] * statesClass_, 0.0);
 
     // For each child ≠ sp, we store p(childVal| c, spVal) in a separate block of
     // childCounts_. childCounts_ will be sized as sum_{child≠sp} (states_[child]
     // * statesClass_ * states_[sp]). We also need an offset for each child to
     // index into childCounts_.
-    childOffsets_.resize(nFeatures_, -1);
+    childOffsets_.assign(nFeatures_, -1);
     int totalSize = 0;
     for (int f = 0; f < nFeatures_; f++) {
       if (f == superParent_)
@@ -93,7 +94,7 @@ namespace bayesnet {
       // states_[superParent_]
       totalSize += (states_[f] * statesClass_ * states_[superParent_]);
     }
-    childCounts_.resize(totalSize, 0.0);
+    childCounts_.assign(totalSize, 0.0);
   }
   // --------------------------------------
   // buildModel
@@ -191,7 +192,7 @@ namespace bayesnet {
       std::accumulate(classCounts_.begin(), classCounts_.end(), 0.0);
 
     // p(c) => classPriors_
-    classPriors_.resize(statesClass_, 0.0);
+    classPriors_.assign(statesClass_, 0.0);
     if (totalCount <= 0.0) {
       // fallback => uniform
       double unif = 1.0 / static_cast<double>(statesClass_);

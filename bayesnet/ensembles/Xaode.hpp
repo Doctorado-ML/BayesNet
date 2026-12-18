@@ -56,7 +56,8 @@ namespace bayesnet {
             int num_instances = X[0].size();
             nFeatures_ = X.size();
 
-            significance_models_.resize(nFeatures_, (all_parents ? 1.0 : 0.0));
+            significance_models_.assign(nFeatures_, (all_parents ? 1.0 : 0.0));
+            active_parents.clear();
             // Cardinalities from the states map, not from the training maxima: a
             // value only present in test must have its cell (BayesNet#47).
             features_ = features;
@@ -68,8 +69,10 @@ namespace bayesnet {
             states_.push_back(cardinality(states, className, *max_element(y.begin(), y.end())));
             //
             statesClass_ = states_.back();
-            classCounts_.resize(statesClass_, 0.0);
-            classPriors_.resize(statesClass_, 0.0);
+            // assign and not resize: an engine that is fitted again must not keep
+            // the counts of its previous fit
+            classCounts_.assign(statesClass_, 0.0);
+            classPriors_.assign(statesClass_, 0.0);
             //
             // Initialize data structures
             //
@@ -98,11 +101,11 @@ namespace bayesnet {
                 runningOffset += states_[i];
             }
             int totalSize = index * statesClass_;
-            data_.resize(totalSize);
-            dataOpp_.resize(totalSize);
+            data_.assign(totalSize, 0.0);
+            dataOpp_.assign(totalSize, 0.0);
 
-            classFeatureCounts_.resize(feature_offset * statesClass_);
-            classFeatureProbs_.resize(feature_offset * statesClass_);
+            classFeatureCounts_.assign(feature_offset * statesClass_, 0.0);
+            classFeatureProbs_.assign(feature_offset * statesClass_, 0.0);
 
             matrixState_ = MatrixState::COUNTS;
             //
