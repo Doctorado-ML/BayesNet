@@ -31,7 +31,7 @@ TEST_CASE("Test Bayesian Classifiers score & version", "[Models]")
     std::map<std::pair<std::string, std::string>, float> scores{// Diabetes
                                                       {{"diabetes", "AODE"}, 0.82161},
                                                       {{"diabetes", "KDB"}, 0.852865},
-                                                      {{"diabetes", "XSPODE"}, 0.631510437f},
+                                                      {{"diabetes", "XSPODE"}, 0.802083},
                                                       {{"diabetes", "SPODE"}, 0.802083},
                                                       {{"diabetes", "TAN"}, 0.821615},
                                                       {{"diabetes", "AODELd"}, 0.8125f},
@@ -42,7 +42,7 @@ TEST_CASE("Test Bayesian Classifiers score & version", "[Models]")
                                                       // Ecoli
                                                       {{"ecoli", "AODE"}, 0.889881},
                                                       {{"ecoli", "KDB"}, 0.889881},
-                                                      {{"ecoli", "XSPODE"}, 0.696428597f},
+                                                      {{"ecoli", "XSPODE"}, 0.880952},
                                                       {{"ecoli", "SPODE"}, 0.880952},
                                                       {{"ecoli", "TAN"}, 0.892857},
                                                       {{"ecoli", "AODELd"}, 0.875f},
@@ -64,7 +64,7 @@ TEST_CASE("Test Bayesian Classifiers score & version", "[Models]")
                                                       // Iris
                                                       {{"iris", "AODE"}, 0.973333},
                                                       {{"iris", "KDB"}, 0.973333},
-                                                      {{"iris", "XSPODE"}, 0.853333354f},
+                                                      {{"iris", "XSPODE"}, 0.973333},
                                                       {{"iris", "SPODE"}, 0.973333},
                                                       {{"iris", "TAN"}, 0.973333},
                                                       {{"iris", "AODELd"}, 0.973333},

@@ -96,21 +96,23 @@ void XSp2de::buildModel(const torch::Tensor &weights)
   statesClass_ = cardinality(states, className, dataset[-1].max().item<int>());
 
   // Initialize the class counts
-  classCounts_.resize(statesClass_, 0.0);
+  // assign and not resize: a model that is fitted again must not keep the
+  // counts of its previous fit
+  classCounts_.assign(statesClass_, 0.0);
 
   // For sp1 -> p(sp1Val| c)
-  sp1FeatureCounts_.resize(states_[superParent1_] * statesClass_, 0.0);
+  sp1FeatureCounts_.assign(states_[superParent1_] * statesClass_, 0.0);
 
   // For sp2 -> p(sp2Val| c)
-  sp2FeatureCounts_.resize(states_[superParent2_] * statesClass_, 0.0);
+  sp2FeatureCounts_.assign(states_[superParent2_] * statesClass_, 0.0);
 
   // Joint superparents -> p(sp1Val, sp2Val | c)
-  spPairCounts_.resize(states_[superParent1_] * states_[superParent2_] * statesClass_, 0.0);
+  spPairCounts_.assign(states_[superParent1_] * states_[superParent2_] * statesClass_, 0.0);
 
   // For child features, we store p(childVal | c, sp1Val, sp2Val).
   // childCounts_ will hold raw counts. We’ll gather them in one big vector.
   // We need an offset for each feature.
-  childOffsets_.resize(nFeatures_, -1);
+  childOffsets_.assign(nFeatures_, -1);
 
   int totalSize = 0;
   for (int f = 0; f < nFeatures_; f++) {
@@ -127,7 +129,7 @@ void XSp2de::buildModel(const torch::Tensor &weights)
                   * states_[superParent1_] 
                   * states_[superParent2_]);
   }
-  childCounts_.resize(totalSize, 0.0);
+  childCounts_.assign(totalSize, 0.0);
 }
 
 // --------------------------------------
@@ -231,7 +233,7 @@ void XSp2de::computeProbabilities()
                                       classCounts_.end(), 0.0);
 
   // classPriors_
-  classPriors_.resize(statesClass_, 0.0);
+  classPriors_.assign(statesClass_, 0.0);
   if (totalCount <= 0.0) {
     // fallback => uniform
     double unif = 1.0 / static_cast<double>(statesClass_);
