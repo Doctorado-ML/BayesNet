@@ -74,6 +74,28 @@ TEST_CASE("M_ESTIMATE smooths every table of XA1DE", "[XA1DE]")
     // It is not the additive smoothing: the mass is shared among the cells
     REQUIRE(distance(additive, mEstimate) > 1e-3);
 }
+TEST_CASE("XA1DE without smoothing answers a distribution", "[XA1DE]")
+{
+    // glass has empty cells and empty tables: in linear space they gave NaN and
+    // the prediction, which runs in threads, ended the program (BayesNet#62)
+    auto raw = RawDatasets("glass", true);
+    auto clf = bayesnet::XA1DE();
+    clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, bayesnet::Smoothing::none());
+    auto proba = clf.predict_proba(raw.Xv);
+    REQUIRE(proba.size() == static_cast<size_t>(raw.nSamples));
+    for (const auto& row : proba) {
+        double sum = 0.0;
+        for (double p : row) {
+            REQUIRE(std::isfinite(p));
+            REQUIRE(p >= 0.0);
+            sum += p;
+        }
+        REQUIRE(sum == Catch::Approx(1.0).epsilon(1e-9));
+    }
+    // The score that 1.5.1 gave with ORIGINAL, whose smoothing in XA1DE was
+    // 1/N of an instance per cell: almost none
+    REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.82243).epsilon(raw.epsilon));
+}
 TEST_CASE("XA1DE rejects the hyperparameters it does not have", "[XA1DE]")
 {
     auto clf = bayesnet::XA1DE();

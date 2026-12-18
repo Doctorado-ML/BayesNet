@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `Smoothing::additive` does not change, and the golden regression net passes without regenerating any value.
   - `Network` has no such joint: there the m-estimate stays table by table. So does `XSP2DE` with `joint_parents` false, whose superparents are independent given the class.
   - **`mEstimate(N)` is no longer the `CESTNIK` of 1.5.1 in these models**: that one had the factorized root. It still is in the models on `Network`.
+- **The engine of `XA1DE` computes in logarithms** (step 2.3 of the 2.0.0 development). `Xaode` multiplied probabilities in linear space, starting from `DBL_MAX / n²` to delay the underflow; with enough features every class got 0 and the first class was predicted. It now keeps the logarithms of its tables, adds them per superparent and normalizes the sum of the joints once (log-sum-exp).
+  - **No result changes** where the product did not underflow: the golden values of `XA1DE` come out the same without regenerating them, and the engine still agrees with the brute force reference to 1e-9.
+  - Without smoothing, an empty table (0 / 0) is a probability of 0 and not NaN. If every class gets 0 the answer is the uniform distribution, and the prediction the first class. `XA1DE` with `Smoothing::none()` no longer ends in `Can't normalize array. Sum is NaN` on glass.
+  - The counts are still kept as `double`, once per pair of features, so the engine keeps taking weights of any kind. The integer counts of the plan are left for the engine of `XA2DE`, where they save memory.
 
 ### Fixed
 
@@ -39,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Tests
 
+- `TestAnDEOracle.cc` (`[Oracle][XA1DE]`), step 2.3, written before the change: `Xaode` gives what the brute force reference gives when the joint of every SPODE is out of the range of a double (seen failing: every class got 0); it answers a distribution without smoothing (seen failing: NaN); border cases against the reference and by hand (a value never seen in train, a feature with a single state, a fold without one of the classes, an exact tie); the probabilities add up to 1 and do not depend on the order of the instances or of the features; and every SPODE of the engine is the `XSpode` with that superparent (1e-9). `TestXA1DE.cc`: `XA1DE` without smoothing on glass.
 - **Level 2 tests** (`tests/level2`, not part of the suite): `protocol` repeats the protocol of the BoostA2DE experiment (5 seeds by 5 stratified folds, `pkilog` fitted on the train of every fold) with the library of this tree and the dataset code of Platform, and `compare.py` requires every fold to be the accuracy of the second execution. At the gate of phase 1, with `ADDITIVE` alpha = 1, the six boosting series on 12 datasets give 1800 of 1800 identical folds (`docs/actas/fase-1.md`).
 - `TestAnDEOracle.cc` (`[Oracle][Smoothing]`), step 1.4, written before the change and seen failing: with the m-estimate (m = 1 and 3; weights of 1/N, of 1 and not uniform) `XSpode`, `XSp2de`, `Xaode` and `Xaode2de` agree with the brute force reference to 1e-9; the four give the values computed by hand on the dataset of 5 instances (1e-12), with weights too; `Xaode` gives what the A1DE of Weka gives, and `XSpode` and `XSp2de` what Weka gives for a single superparent without children, on the seven folds (1e-9; the test instances that the frequency limit of Weka treats apart are not compared).
   - `tests/data/weka` gains, in every fold, the answers of Weka for a single superparent: its A1DE on the first feature (`spode_root`) and its A2DE on the first two (`sp2de_root`). The answers that were there are the same.
