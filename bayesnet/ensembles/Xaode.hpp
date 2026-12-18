@@ -46,11 +46,13 @@ namespace bayesnet {
         //   where states.back() = number of class states.
         //
         // We'll store:
-        //  1) p(x_i=si | c) in classFeatureProbs_
-        //  2) p(x_j=sj | c, x_i=si) in data_, with i<j => i is "superparent," j is "child."
+        //  1) log p(c) + log p(x_i=si | c) in classFeatureProbs_
+        //  2) log p(x_j=sj | c, x_i=si) in data_ and dataOpp_, one for each
+        //     of the two features of a pair that can be the superparent.
         //
-        // Internally, in COUNTS mode, data_ accumulates raw counts, then
-        // computeProbabilities(...) normalizes them into conditionals.
+        // Internally, in COUNTS mode, data_ accumulates raw counts, once per
+        // pair, then computeProbabilities(...) turns them into the logarithms
+        // of the conditionals. The predictions add logarithms.
         void fit(std::vector<std::vector<int>>& X, std::vector<int>& y, const std::vector<std::string>& features, const std::string& className, std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const bool all_parents, const bayesnet::Smoothing& smoothing)
         {
             int num_instances = X[0].size();
@@ -121,7 +123,6 @@ namespace bayesnet {
             }
             smoothing_ = smoothing;
             numInstances_ = num_instances;
-            initializer_ = std::numeric_limits<double>::max() / (nFeatures_ * nFeatures_);
             computeProbabilities();
         }
         std::string to_string() const
@@ -205,6 +206,12 @@ namespace bayesnet {
         {
             return smoothing_.cell(cardinality, weightSum_, static_cast<double>(numInstances_));
         }
+        // Logarithm of a smoothed probability. A table with nothing in it and
+        // no smoothing (0 / 0) is a probability of 0, as an empty cell is
+        static double logProbability(double numerator, double denominator)
+        {
+            return denominator <= 0.0 ? -std::numeric_limits<double>::infinity() : std::log(numerator / denominator);
+        }
         void computeProbabilities()
         {
             if (matrixState_ != MatrixState::COUNTS) {
@@ -225,13 +232,13 @@ namespace bayesnet {
                     classPriors_[c] = (classCounts_[c] + a) / (totalCount + a * statesClass_);
                 }
             }
-            // (2) p(x_i=si | c) => classFeatureProbs_
+            // (2) The root of every SPODE, in logarithms => classFeatureProbs_.
+            // log p(c) + log p(x_i=si | c), or, with the m-estimate, the
+            // logarithm of the joint p(c, x_i=si): a single table of
+            // statesClass_ * sf cells over the whole weight, as in Webb and in
+            // Weka
             int idx, sf;
             double denom;
-            // With the m-estimate the root of every SPODE is the joint
-            // p(c, x_i), a single table of statesClass_ * sf cells over the
-            // whole weight, as in Webb and in Weka. It is stored in
-            // classFeatureProbs_ and the predictions do not multiply by p(c)
             jointRoot_ = smoothing_.jointRoot();
             for (int feature = 0; feature < nFeatures_; ++feature) {
                 sf = states_[feature];
@@ -239,20 +246,21 @@ namespace bayesnet {
                 const double a = smoothingPseudocount(rootCard);
                 for (int c = 0; c < statesClass_; ++c) {
                     denom = (jointRoot_ ? totalCount : classCounts_[c]) + a * rootCard;
+                    const double logPrior = jointRoot_ ? 0.0 : std::log(classPriors_[c]);
                     for (int sf_value = 0; sf_value < sf; ++sf_value) {
                         idx = (featureClassOffset_[feature] + sf_value) * statesClass_ + c;
-                        classFeatureProbs_[idx] = (classFeatureCounts_[idx] + a) / denom;
+                        classFeatureProbs_[idx] = logPrior + logProbability(classFeatureCounts_[idx] + a, denom);
                     }
                 }
             }
-            // getCountFromTable(int classVal, int pIndex, int childIndex)
-            // (3) p(x_c=sc | c, x_p=sp) => data_(parent,sp,child,sc,c)
-            // (3) p(x_p=sp | c, x_c=sc) => dataOpp_(child,sc,parent,sp,c)
+            // (3) The children, in logarithms. The counts are kept once per
+            // pair of features and give the two tables:
+            // log p(x_c=sc | c, x_p=sp) => data_(parent,sp,child,sc,c)
+            // log p(x_p=sp | c, x_c=sc) => dataOpp_(child,sc,parent,sp,c)
             //                    C(x_c, x_p, c) + a
             // P(x_p | x_c, c) = -----------------------------------
             //                           C(x_c, c) + a |X_p|
             double pcc_count, pc_count, cc_count;
-            double conditionalProb, oppositeCondProb;
             int part1, part2, p1, part2_class, p1_class;
             for (int parent = 1; parent < nFeatures_; ++parent) {
                 const double aParent = smoothingPseudocount(states_[parent]);
@@ -273,18 +281,57 @@ namespace bayesnet {
                                 pc_count = classFeatureCounts_[p1_class + c];
                                 // Child, Class count
                                 cc_count = classFeatureCounts_[part2_class + c];
-                                // p(x_c=sc | c, x_p=sp)
-                                conditionalProb = (pcc_count + aChild) / (pc_count + aChild * states_[child]);
-                                data_[idx] = conditionalProb;
-                                // p(x_p=sp | c, x_c=sc)
-                                oppositeCondProb = (pcc_count + aParent) / (cc_count + aParent * states_[parent]);
-                                dataOpp_[idx] = oppositeCondProb;
+                                // log p(x_c=sc | c, x_p=sp)
+                                data_[idx] = logProbability(pcc_count + aChild, pc_count + aChild * states_[child]);
+                                // log p(x_p=sp | c, x_c=sc)
+                                dataOpp_[idx] = logProbability(pcc_count + aParent, cc_count + aParent * states_[parent]);
                             }
                         }
                     }
                 }
             }
             matrixState_ = MatrixState::PROBS;
+        }
+        // -------------------------------------------------------
+        // logJoints
+        // -------------------------------------------------------
+        //
+        // log P_sp(c, x) of every active SPODE and every class:
+        //   log P(c, x_sp) + sum_{i != sp} log p(x_i | c, x_sp)
+        // A sum of logarithms, so that many features do not underflow. The rows
+        // of the superparents that are not active are left untouched.
+        //
+        void logJoints(const std::vector<int>& instance, const std::vector<char>& active, std::vector<double>& joints) const
+        {
+            for (int feature = 0; feature < nFeatures_; ++feature) {
+                if (!active[feature]) continue;
+                const int localOffset = (featureClassOffset_[feature] + instance[feature]) * statesClass_;
+                for (int c = 0; c < statesClass_; ++c) {
+                    joints[feature * statesClass_ + c] = classFeatureProbs_[localOffset + c];
+                }
+            }
+            // Every pair of features is read once and feeds its two SPODEs:
+            // data_ has log p(x_child | c, x_parent) and dataOpp_ has
+            // log p(x_parent | c, x_child), with child < parent
+            for (int parent = 1; parent < nFeatures_; ++parent) {
+                const int parent_offset = pairOffset_[featureClassOffset_[parent] + instance[parent]];
+                for (int child = 0; child < parent; ++child) {
+                    if (!active[parent] && !active[child]) continue;
+                    const int base = (parent_offset + featureClassOffset_[child] + instance[child]) * statesClass_;
+                    for (int c = 0; c < statesClass_; ++c) {
+                        if (active[parent]) joints[parent * statesClass_ + c] += data_[base + c];
+                        if (active[child]) joints[child * statesClass_ + c] += dataOpp_[base + c];
+                    }
+                }
+            }
+        }
+        std::vector<char> activeMask() const
+        {
+            std::vector<char> active(nFeatures_, 0);
+            for (int parent : active_parents) {
+                if (parent >= 0 && parent < nFeatures_) active[parent] = 1;
+            }
+            return active;
         }
         // -------------------------------------------------------
         // predict_proba_spode
@@ -294,55 +341,33 @@ namespace bayesnet {
         // P(c | x) ∝ p(c) * p(x_sp| c) * ∏_{i≠sp} p(x_i | c, x_sp)
         //
         // 'instance' should have size == nFeatures_ (no class).
-        // sp in [0..nFeatures_).
-        // We multiply p(c) * p(x_sp| c) * p(x_i| c, x_sp).
-        // Then normalize the distribution.
+        // sp in [0..nFeatures_). A superparent that is not active answers zeros.
         //
-        std::vector<double> predict_proba_spode(const std::vector<int>& instance, int parent)
+        std::vector<double> predict_proba_spode(const std::vector<int>& instance, int parent) const
         {
-            // accumulates posterior probabilities for each class
-            auto probs = std::vector<double>(statesClass_);
             auto spodeProbs = std::vector<double>(statesClass_, 0.0);
             if (std::find(active_parents.begin(), active_parents.end(), parent) == active_parents.end()) {
                 return spodeProbs;
             }
             checkInstanceRange(instance, states_, nFeatures_, features_, "Xaode::predict_proba_spode");
-            // Initialize the probabilities with the feature|class probabilities x class priors
-            int localOffset;
-            int sp = instance[parent];
-            localOffset = (featureClassOffset_[parent] + sp) * statesClass_;
+            std::vector<char> active(nFeatures_, 0);
+            active[parent] = 1;
+            std::vector<double> joints(static_cast<size_t>(nFeatures_) * statesClass_, 0.0);
+            logJoints(instance, active, joints);
+            const double* row = joints.data() + static_cast<size_t>(parent) * statesClass_;
+            const double top = *std::max_element(row, row + statesClass_);
+            if (!std::isfinite(top)) {
+                // Every class has a probability of 0 (only without smoothing)
+                std::fill(spodeProbs.begin(), spodeProbs.end(), 1.0 / statesClass_);
+                return spodeProbs;
+            }
             for (int c = 0; c < statesClass_; ++c) {
-                spodeProbs[c] = classFeatureProbs_[localOffset + c] * rootPrior(c) * initializer_;
+                spodeProbs[c] = std::exp(row[c] - top);
             }
-            int idx, base, sc, parent_offset;
-            for (int child = 0; child < nFeatures_; ++child) {
-                if (child == parent) {
-                    continue;
-                }
-                sc = instance[child];
-                if (child > parent) {
-                    parent_offset = pairOffset_[featureClassOffset_[child] + sc];
-                    base = (parent_offset + featureClassOffset_[parent] + sp) * statesClass_;
-                } else {
-                    parent_offset = pairOffset_[featureClassOffset_[parent] + sp];
-                    base = (parent_offset + featureClassOffset_[child] + sc) * statesClass_;
-                }
-                for (int c = 0; c < statesClass_; ++c) {
-                    /*
-                    * The probability P(xc|xp,c) is stored in dataOpp_, and
-                    * the probability P(xp|xc,c) is stored in data_
-                    */
-                    idx = base + c;
-                    double factor = child > parent ? dataOpp_[idx] : data_[idx];
-                    // double factor = data_[idx];
-                    spodeProbs[c] *= factor;
-                }
-            }
-            // Normalize the probabilities
             normalize(spodeProbs);
             return spodeProbs;
         }
-        int predict_spode(const std::vector<int>& instance, int parent)
+        int predict_spode(const std::vector<int>& instance, int parent) const
         {
             auto probs = predict_proba_spode(instance, parent);
             return (int)std::distance(probs.begin(), std::max_element(probs.begin(), probs.end()));
@@ -351,75 +376,47 @@ namespace bayesnet {
         // predict_proba
         // -------------------------------------------------------
         //
-        // P(c | x) ∝ p(c) * ∏_{i} p(x_i | c) * ∏_{i<j} p(x_j | c, x_i) * p(x_i | c, x_j)
+        // P(c | x) ∝ sum_sp significance_sp * P_sp(c, x)
         //
-        // 'instance' should have size == nFeatures_ (no class).
-        // We multiply p(c) * p(x_i| c) * p(x_j| c, x_i) for all i, j.
-        // Then normalize the distribution.
+        // The sum of the joints of the active SPODEs, normalized once. The
+        // joints are computed in logarithms and brought back with the largest
+        // of them as the reference (log-sum-exp).
         //
-        std::vector<double> predict_proba(const std::vector<int>& instance)
+        // 'instance' should have size == nFeatures_ (no class). If every class
+        // gets 0 from every SPODE, which only happens without smoothing, the
+        // answer is the uniform distribution. Whoever takes the class of the
+        // largest probability must take the first one on a tie.
+        //
+        std::vector<double> predict_proba(const std::vector<int>& instance) const
         {
-            // accumulates posterior probabilities for each class
-            auto probs = std::vector<double>(statesClass_);
-            auto spodeProbs = std::vector<std::vector<double>>(nFeatures_, std::vector<double>(statesClass_));
+            auto probs = std::vector<double>(statesClass_, 0.0);
             checkInstanceRange(instance, states_, nFeatures_, features_, "Xaode::predict_proba");
-            // Initialize the probabilities with the feature|class probabilities
-            int localOffset;
+            const auto active = activeMask();
+            std::vector<double> joints(static_cast<size_t>(nFeatures_) * statesClass_, 0.0);
+            logJoints(instance, active, joints);
+            double top = -std::numeric_limits<double>::infinity();
             for (int feature = 0; feature < nFeatures_; ++feature) {
-                // if feature is not in the active_parents, skip it
-                if (std::find(active_parents.begin(), active_parents.end(), feature) == active_parents.end()) {
-                    continue;
-                }
-                localOffset = (featureClassOffset_[feature] + instance[feature]) * statesClass_;
+                if (!active[feature] || significance_models_[feature] <= 0.0) continue;
                 for (int c = 0; c < statesClass_; ++c) {
-                    spodeProbs[feature][c] = classFeatureProbs_[localOffset + c] * rootPrior(c) * initializer_;
+                    top = std::max(top, joints[feature * statesClass_ + c]);
                 }
             }
-            int idx, base, sp, sc, parent_offset;
-            for (int parent = 1; parent < nFeatures_; ++parent) {
-                // if parent is not in the active_parents, skip it
-                if (std::find(active_parents.begin(), active_parents.end(), parent) == active_parents.end()) {
-                    continue;
-                }
-                sp = instance[parent];
-                parent_offset = pairOffset_[featureClassOffset_[parent] + sp];
-                for (int child = 0; child < parent; ++child) {
-                    sc = instance[child];
-                    if (child > parent) {
-                        parent_offset = pairOffset_[featureClassOffset_[child] + sc];
-                        base = (parent_offset + featureClassOffset_[parent] + sp) * statesClass_;
-                    } else {
-                        parent_offset = pairOffset_[featureClassOffset_[parent] + sp];
-                        base = (parent_offset + featureClassOffset_[child] + sc) * statesClass_;
-                    }
+            double sum = 0.0;
+            if (std::isfinite(top)) {
+                for (int feature = 0; feature < nFeatures_; ++feature) {
+                    if (!active[feature] || significance_models_[feature] <= 0.0) continue;
                     for (int c = 0; c < statesClass_; ++c) {
-                        /*
-                         * The probability P(xc|xp,c) is stored in dataOpp_, and
-                         * the probability P(xp|xc,c) is stored in data_
-                         */
-                        idx = base + c;
-                        double factor_child = child > parent ? data_[idx] : dataOpp_[idx];
-                        double factor_parent = child > parent ? dataOpp_[idx] : data_[idx];
-                        spodeProbs[child][c] *= factor_child;
-                        spodeProbs[parent][c] *= factor_parent;
+                        probs[c] += std::exp(joints[feature * statesClass_ + c] - top) * significance_models_[feature];
                     }
                 }
+                sum = std::accumulate(probs.begin(), probs.end(), 0.0);
             }
-            /* add all the probabilities for each class */
-            for (int c = 0; c < statesClass_; ++c) {
-                for (int i = 0; i < nFeatures_; ++i) {
-                    probs[c] += spodeProbs[i][c] * significance_models_[i];
-                }
+            if (!(sum > 0.0) || !std::isfinite(sum)) {
+                std::fill(probs.begin(), probs.end(), 1.0 / statesClass_);
+                return probs;
             }
-            // Normalize the probabilities
-            normalize(probs);
+            for (auto& p : probs) p /= sum;
             return probs;
-        }
-        // What multiplies the root table: p(c), or nothing when the table is
-        // already the joint p(c, x_i)
-        double rootPrior(int c) const
-        {
-            return jointRoot_ ? 1.0 : classPriors_[c];
         }
         void normalize(std::vector<double>& probs) const
         {
@@ -491,9 +488,9 @@ namespace bayesnet {
         // data_ means p(child=sj | c, superparent= si) after normalization.
         // But in COUNTS mode, it accumulates raw counts.
         std::vector<int> pairOffset_;
-        // data_ stores p(child=sj | c, superparent=si) for each pair (i<j).
+        // data_ stores log p(child=sj | c, superparent=si) for each pair (i<j).
         std::vector<double> data_;
-        // dataOpp_ stores p(superparent=si | c, child=sj) for each pair (i<j).
+        // dataOpp_ stores log p(superparent=si | c, child=sj) for each pair (i<j).
         std::vector<double> dataOpp_;
 
         // classCounts_[c]
@@ -503,7 +500,9 @@ namespace bayesnet {
         // For p(x_i=si| c), we store counts in classFeatureCounts_ => offset by featureClassOffset_[i]
         std::vector<int> featureClassOffset_;
         std::vector<double> classFeatureCounts_;
-        std::vector<double> classFeatureProbs_;  // => p(x_i=si | c) after normalization
+        // The root of every SPODE in logarithms: log p(c) + log p(x_i=si | c),
+        // or log p(c, x_i=si) with the m-estimate
+        std::vector<double> classFeatureProbs_;
 
         MatrixState matrixState_;
 
@@ -511,10 +510,9 @@ namespace bayesnet {
         // Sum of the weights of the training instances: the pseudocount is stated in
         // instances and an instance is worth weightSum_ / m
         double weightSum_ = 0.0;
-        // The root tables are joints p(c, x_i) (m-estimate)
+        // The root tables are estimated as joints p(c, x_i) (m-estimate)
         bool jointRoot_ = false;
         int numInstances_ = 0;
-        double initializer_ = 1.0;
         std::vector<int> active_parents;
     };
 }

@@ -89,6 +89,8 @@ The oracle is trusted because it agrees with three things that do not depend on 
 
 And it is used on the library: `XSpode`, `XSp2de` and `XA2DE` of 1.5.1 with the `ORIGINAL` smoothing give, to 1e-9, what the oracle gives with `ADDITIVE` alpha = 1 (and the mean of posteriors, for `XA2DE`). Since 2.0.0 (`[Oracle][Smoothing]`), with weights of any scale: the four engines (`XSpode`, `XSp2de`, `Xaode`, `Xaode2de`) agree with the oracle to 1e-9 with `ADDITIVE` and with `M_ESTIMATE`, whose root is the joint of the class and the superparents; they give the values computed by hand for the m-estimate (1e-12); and with `M_ESTIMATE` m = 1 `Xaode` gives what the A1DE of Weka gives and `XSpode` and `XSp2de` what Weka gives for a single superparent (1e-9). The library has no frequency limit yet, so the test instances with a value (or a pair of values, for `sp2de_root`) that does not appear in train are not compared with Weka. `XA1DE` trains with weights of 1 and is the AODE of the oracle; what it gave in 1.5.1 is alpha = 1/N.
 
+The engine of `XA1DE` in logarithms (`[Oracle][XA1DE]`): the same answers as the oracle where the joints are out of the range of a double; a distribution without smoothing; a value never seen in train, a feature with a single state, a fold without one of the classes and an exact tie (which goes to the first class); the invariants of the algorithm; and every SPODE of the engine against the `XSpode` with that superparent.
+
 ## Reference data
 
 ### Folds and answers of Weka (`tests/data/weka`)

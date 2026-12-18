@@ -943,6 +943,223 @@ TEST_CASE("M_ESTIMATE: the same answers as Weka", "[Oracle][Smoothing]")
     }
 }
 
+// ---------------------------------------------------------------------
+// The engine of XA1DE (Xaode) computes in logarithms: sum of logarithms per
+// superparent and a single normalization of the sum of the joints
+// ---------------------------------------------------------------------
+namespace {
+    // An Xaode fitted on rows of instances, with weights of 1
+    bayesnet::Xaode fitted_aode(const std::vector<Instance>& X, const std::vector<int>& y, const std::vector<int>& cardinality, int numClasses,
+        const bayesnet::Smoothing& smoothing)
+    {
+        auto data = library_data(X, y, {}, cardinality, numClasses);
+        auto X_train = columns(X, cardinality.size());
+        auto y_train = y;
+        auto w = torch::full({ static_cast<int64_t>(X.size()) }, 1.0, torch::kFloat64);
+        bayesnet::Xaode aode;
+        aode.fit(X_train, y_train, data.features, data.className, data.states, w, true, smoothing);
+        return aode;
+    }
+    void requireProbabilities(const std::vector<double>& p)
+    {
+        double total = 0.0;
+        for (double v : p) {
+            REQUIRE(std::isfinite(v));
+            REQUIRE(v >= 0.0);
+            total += v;
+        }
+        REQUIRE_THAT(total, WithinAbs(1.0, HAND));
+    }
+}
+TEST_CASE("Xaode does not underflow", "[Oracle][XA1DE]")
+{
+    // 60 features of 50 values, 1200 instances and an almost null smoothing.
+    // Every value appears with every class, but most of the cells of the
+    // children are empty, with probabilities of about 1e-31. The joint of every
+    // SPODE and every class is far below the smallest double (about 1e-324),
+    // whatever the factor it starts from: in linear space every class gets 0.
+    // On real data it takes hundreds of features to get there (cnae-9, 856).
+    const int n = 60, card = 50, classes = 2, m = 1200;
+    unsigned state = 12345;
+    auto next = [&state]() {
+        state = state * 1664525u + 1013904223u;
+        return state >> 16;
+    };
+    auto instance_of = [&](int) {
+        Instance x(n);
+        // Noise: no value is left without instances of a class, which would
+        // give that class a uniform table and a joint that is not small
+        for (int f = 0; f < n; ++f) x[f] = next() % card;
+        return x;
+    };
+    std::vector<Instance> X;
+    std::vector<int> y;
+    for (int i = 0; i < m; ++i) {
+        y.push_back(i % classes);
+        X.push_back(instance_of(y.back()));
+    }
+    const std::vector<int> cardinality(n, card);
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(1e-30), bayesnet::Smoothing::mEstimate(1e-28));
+    INFO(smoothing.toString());
+    auto aode = fitted_aode(X, y, cardinality, classes, smoothing);
+    AnDE oracle(1, Aggregation::JOINT, smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE, smoothing.value(), 0);
+    oracle.fit(X, y, cardinality, classes, std::vector<double>(m, 1.0));
+    const double smallest = std::log(std::numeric_limits<double>::denorm_min());
+    for (int i = 0; i < 10; ++i) {
+        const auto x = instance_of(i % classes);
+        // The largest joint of any SPODE is out of the range of a double, even
+        // multiplied by the largest double
+        double top = -INFINITY;
+        for (const auto& model : oracle.models()) {
+            const auto joint = model.logJoint(x);
+            top = std::max(top, *std::max_element(joint.begin(), joint.end()));
+        }
+        REQUIRE(top + std::log(std::numeric_limits<double>::max()) < smallest);
+        auto p = aode.predict_proba(x);
+        requireProbabilities(p);
+        requireDistribution(p, oracle.posterior(x), WEKA);
+        for (int parent : { 0, 1, n - 1 }) {
+            requireDistribution(aode.predict_proba_spode(x, parent), oracle.models()[parent].posterior(x), WEKA);
+        }
+    }
+}
+TEST_CASE("Xaode without smoothing", "[Oracle][XA1DE]")
+{
+    // Empty cells give probabilities of 0 and tables with nothing in them (0/0):
+    // no NaN, no exception, and a distribution for every instance (BayesNet#62)
+    std::string dataset = GENERATE("glass", "ecoli", "iris");
+    auto fold = load_fold(dataset);
+    auto aode = fitted_aode(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, bayesnet::Smoothing::none());
+    for (const auto& x : fold.X_test) {
+        std::vector<double> p;
+        REQUIRE_NOTHROW(p = aode.predict_proba(x));
+        requireProbabilities(p);
+    }
+    // By hand, on the dataset of 5 instances. x = (0, 1):
+    //   SPODE x0=0: P(c) P(x0=0|c) P(x1=1|c,x0=0) = 3/5 2/3 1/2 = 1/5     2/5 1/2 0 = 0
+    //   SPODE x1=1: P(c) P(x1=1|c) P(x0=0|c,x1=1) = 3/5 2/3 1/2 = 1/5     2/5 0 (0/0) = 0
+    auto hand = fitted_aode(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, bayesnet::Smoothing::none());
+    requireDistribution(hand.predict_proba({ 0, 1 }), { 1.0, 0.0 }, HAND);
+    // x = (1, 0) never seen together and x1=0 only with class 0, x0=1 with both:
+    //   SPODE x0=1: 3/5 1/3 0 = 0       2/5 1/2 0 = 0
+    //   SPODE x1=0: 3/5 1/3 0 = 0       0
+    // Every class gets 0: the answer is the uniform distribution, and the
+    // prediction the first class
+    requireDistribution(hand.predict_proba({ 1, 0 }), { 0.5, 0.5 }, HAND);
+    REQUIRE(ande_oracle::argmax(hand.predict_proba({ 1, 0 })) == 0);
+}
+TEST_CASE("Xaode: border cases", "[Oracle][XA1DE]")
+{
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::mEstimate());
+    const auto estimate = smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE;
+    INFO(smoothing.toString());
+    SECTION("A value never seen in train")
+    {
+        auto aode = fitted_aode(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, smoothing);
+        AnDE oracle(1, Aggregation::JOINT, estimate, 1.0, 0);
+        oracle.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, std::vector<double>(5, 1.0));
+        const Instance unseen = { 0, 3 };
+        requireDistribution(aode.predict_proba(unseen), oracle.posterior(unseen), HAND);
+        if (smoothing.jointRoot()) {
+            // 1/32 + 1/96 = 1/24 and 5/192 + 1/96 = 7/192
+            requireDistribution(aode.predict_proba(unseen), { 8.0 / 15, 7.0 / 15 }, HAND);
+        }
+    }
+    SECTION("A feature with a single state")
+    {
+        // The feature in the middle is always 0 and is declared with one value
+        const std::vector<Instance> X = { {0, 0, 0}, {0, 0, 1}, {1, 0, 1}, {1, 0, 2}, {0, 0, 2} };
+        const std::vector<int> cardinality = { 2, 1, 3 };
+        auto aode = fitted_aode(X, HAND_Y, cardinality, 2, smoothing);
+        AnDE oracle(1, Aggregation::JOINT, estimate, 1.0, 0);
+        oracle.fit(X, HAND_Y, cardinality, 2, std::vector<double>(5, 1.0));
+        for (const Instance& x : std::vector<Instance>{ {0, 0, 1}, {1, 0, 0}, {1, 0, 2} }) {
+            requireDistribution(aode.predict_proba(x), oracle.posterior(x), HAND);
+        }
+    }
+    SECTION("A fold without one of the classes")
+    {
+        // Three classes are declared and the last one has no instance
+        auto aode = fitted_aode(HAND_X, HAND_Y, HAND_CARDINALITY, 3, smoothing);
+        AnDE oracle(1, Aggregation::JOINT, estimate, 1.0, 0);
+        oracle.fit(HAND_X, HAND_Y, HAND_CARDINALITY, 3, std::vector<double>(5, 1.0));
+        for (const Instance& x : std::vector<Instance>{ {0, 1}, {1, 2}, {0, 3} }) {
+            auto p = aode.predict_proba(x);
+            requireProbabilities(p);
+            requireDistribution(p, oracle.posterior(x), HAND);
+            REQUIRE(p[2] > 0.0);
+            REQUIRE(p[2] < p[0]);
+        }
+        // Without smoothing the class that is not there gets exactly 0
+        auto unsmoothed = fitted_aode(HAND_X, HAND_Y, HAND_CARDINALITY, 3, bayesnet::Smoothing::none());
+        auto p = unsmoothed.predict_proba({ 0, 1 });
+        requireDistribution(p, { 1.0, 0.0, 0.0 }, HAND);
+    }
+    SECTION("An exact tie goes to the first class")
+    {
+        // Two instances that mirror each other, and a test instance that takes
+        // one value from each: the two classes get the same sum, term by term
+        const std::vector<Instance> X = { {0, 0}, {1, 1} };
+        const std::vector<int> y = { 0, 1 };
+        auto aode = fitted_aode(X, y, { 2, 2 }, 2, smoothing);
+        auto p = aode.predict_proba({ 0, 1 });
+        REQUIRE(p[0] == p[1]);
+        REQUIRE(p[0] == 0.5);
+        REQUIRE(ande_oracle::argmax(aode.predict_proba({ 0, 1 })) == 0);
+        REQUIRE(ande_oracle::argmax(aode.predict_proba({ 1, 0 })) == 0);
+    }
+}
+TEST_CASE("Xaode: properties of the algorithm", "[Oracle][XA1DE]")
+{
+    std::string dataset = GENERATE("iris", "glass", "diabetes");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::mEstimate());
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << smoothing.toString());
+    auto aode = fitted_aode(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    SECTION("The probabilities add up to 1")
+    {
+        for (const auto& x : fold.X_test) requireProbabilities(aode.predict_proba(x));
+    }
+    SECTION("The order of the instances does not matter")
+    {
+        auto X = fold.X_train;
+        auto y = fold.y_train;
+        std::reverse(X.begin(), X.end());
+        std::reverse(y.begin(), y.end());
+        auto reversed = fitted_aode(X, y, fold.cardinality, fold.numClasses, smoothing);
+        for (const auto& x : fold.X_test) requireDistribution(reversed.predict_proba(x), aode.predict_proba(x), HAND);
+    }
+    SECTION("The order of the features does not matter")
+    {
+        auto reverse_features = [](std::vector<Instance> X) {
+            for (auto& x : X) std::reverse(x.begin(), x.end());
+            return X;
+        };
+        auto cardinality = fold.cardinality;
+        std::reverse(cardinality.begin(), cardinality.end());
+        auto reversed = fitted_aode(reverse_features(fold.X_train), fold.y_train, cardinality, fold.numClasses, smoothing);
+        const auto X_test = reverse_features(fold.X_test);
+        for (size_t i = 0; i < X_test.size(); ++i) {
+            requireDistribution(reversed.predict_proba(X_test[i]), aode.predict_proba(fold.X_test[i]), HAND);
+        }
+    }
+    SECTION("Every SPODE of the engine is the XSpode with that superparent")
+    {
+        auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+        auto train = torch::cat({ data.X_train, data.y_train.view({ 1, -1 }) }, 0);
+        auto w = torch::full({ static_cast<int64_t>(fold.X_train.size()) }, 1.0, torch::kFloat64);
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        for (size_t parent = 0; parent < fold.cardinality.size(); ++parent) {
+            bayesnet::XSpode spode(parent);
+            spode.fit(train, data.features, data.className, data.states, w, smoothing);
+            auto expected = spode.predict_proba(X_test);
+            for (size_t i = 0; i < fold.X_test.size(); ++i) {
+                requireDistribution(aode.predict_proba_spode(fold.X_test[i], parent), expected[i], WEKA);
+            }
+        }
+    }
+}
+
 // Not a test: writes the folds that tests/weka/generate.sh gives to Weka. It is
 // hidden, so it only runs when asked for by name, with the folder in
 // WEKA_DUMP_DIR.
