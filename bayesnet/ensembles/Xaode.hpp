@@ -200,10 +200,10 @@ namespace bayesnet {
         //  3) compute p(x_j=sj | c, x_i=si) => data_ (for i<j) dataOpp_ (for i>j)
         //
         // Per-cell pseudocount of a table whose distributed variable has
-        // `cardinality` states. It still assumes weights that add up to 1
+        // `cardinality` states, in units of weight
         double smoothingPseudocount(int cardinality) const
         {
-            return smoothing_.cell(cardinality, 1.0, static_cast<double>(numInstances_));
+            return smoothing_.cell(cardinality, weightSum_, static_cast<double>(numInstances_));
         }
         void computeProbabilities()
         {
@@ -211,6 +211,7 @@ namespace bayesnet {
                 throw std::logic_error("computeProbabilities: must be in COUNTS mode.");
             }
             double totalCount = std::accumulate(classCounts_.begin(), classCounts_.end(), 0.0);
+            weightSum_ = totalCount;
             // (1) p(c)
             if (totalCount <= 0.0) {
                 // fallback => uniform
@@ -495,6 +496,9 @@ namespace bayesnet {
         MatrixState matrixState_;
 
         bayesnet::Smoothing smoothing_;
+        // Sum of the weights of the training instances: the pseudocount is stated in
+        // instances and an instance is worth weightSum_ / m
+        double weightSum_ = 0.0;
         int numInstances_ = 0;
         double initializer_ = 1.0;
         std::vector<int> active_parents;

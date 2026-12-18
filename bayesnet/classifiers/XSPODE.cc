@@ -172,8 +172,8 @@ namespace bayesnet {
   // is in bayesnet::Smoothing.
   double XSpode::smoothingPseudocount(int cardinality) const
   {
-    // The pseudocount still assumes weights that add up to 1
-    return smoothing_.cell(cardinality, 1.0, static_cast<double>(m));
+    // In units of weight
+    return smoothing_.cell(cardinality, weightSum_, static_cast<double>(m));
   }
 
   // --------------------------------------
@@ -190,6 +190,7 @@ namespace bayesnet {
   {
     double totalCount =
       std::accumulate(classCounts_.begin(), classCounts_.end(), 0.0);
+    weightSum_ = totalCount;
 
     // p(c) => classPriors_
     classPriors_.assign(statesClass_, 0.0);

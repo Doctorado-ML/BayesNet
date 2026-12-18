@@ -29,10 +29,8 @@ namespace bayesnet {
         auto X = TensorUtils::to_matrix(dataset.slice(0, 0, dataset.size(0) - 1));
         auto y = TensorUtils::to_vector<int>(dataset.index({ -1, "..." }));
         int num_instances = X[0].size();
-        // Normalized weights (sum = 1), matching Classifier::fit. The additive
-        // smoothing pseudocount is calibrated to this scale, so training the flat
-        // engine with weight 1.0 would silently under-smooth and diverge from an
-        // equivalent ensemble of XSp2de submodels.
+        // Normalized weights (sum = 1), matching Classifier::fit. The smoothing
+        // does not depend on the scale of the weights.
         weights_ = torch::full({ num_instances }, 1.0 / num_instances, torch::kDouble);
         aode_.fit(X, y, features, className, states, weights_, true, smoothing, joint_parents_);
     }

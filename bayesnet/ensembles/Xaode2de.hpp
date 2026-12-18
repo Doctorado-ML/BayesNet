@@ -128,8 +128,8 @@ namespace bayesnet {
         // Per-cell pseudocount, identical semantics to XSp2de::smoothingPseudocount.
         double smoothingPseudocount(int cardinality) const
         {
-            // The pseudocount still assumes weights that add up to 1
-            return smoothing_.cell(cardinality, 1.0, static_cast<double>(m_));
+            // In units of weight
+            return smoothing_.cell(cardinality, weightSum_, static_cast<double>(m_));
         }
 
         // -------------------------------------------------------
@@ -141,6 +141,7 @@ namespace bayesnet {
                 throw std::logic_error("computeProbabilities: must be in COUNTS mode.");
             }
             double totalCount = std::accumulate(classCounts_.begin(), classCounts_.end(), 0.0);
+            weightSum_ = totalCount;
             // p(c)
             if (totalCount <= 0.0) {
                 double unif = 1.0 / static_cast<double>(statesClass_);
@@ -307,6 +308,9 @@ namespace bayesnet {
 
         MatrixState matrixState_;
         bayesnet::Smoothing smoothing_;
+        // Sum of the weights of the training instances: the pseudocount is stated in
+        // instances and an instance is worth weightSum_ / m
+        double weightSum_ = 0.0;
         bool jointParents_ = true;
     };
 }

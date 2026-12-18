@@ -79,6 +79,9 @@ class XSp2de : public Classifier {
     // Smoothing strategy chosen at fit time; the actual per-cell pseudocount is
     // derived from it and the table cardinality (see smoothingPseudocount).
     bayesnet::Smoothing smoothing_;
+    // Sum of the weights of the training instances: the pseudocount is stated in
+    // instances and an instance is worth weightSum_ / m
+    double weightSum_ = 0.0;
     // If true, model the two superparents jointly P(sp1,sp2|c) (classic A2DE),
     // instead of as independent factors P(sp1|c)*P(sp2|c). This is the parent
     // layer where BoostA2DE departs from BoostAODE.
