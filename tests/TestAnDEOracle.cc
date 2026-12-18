@@ -419,6 +419,11 @@ TEST_CASE("Oracle: AODE computed by hand", "[Oracle]")
         AnDE limitAdditive(1, Aggregation::JOINT, Estimate::ADDITIVE, 1.0, 4);
         limitAdditive.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
         requireDistribution(limitAdditive.posterior(unseen), { 48.0 / 83, 35.0 / 83 }, HAND);
+        // A limit above the number of instances is still naive Bayes
+        AnDE beyond(1, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 6);
+        beyond.fit(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES);
+        REQUIRE(beyond.orderUsed(unseen) == 0);
+        requireDistribution(beyond.posterior(unseen), { 21.0 / 37, 16.0 / 37 }, HAND);
         // A2DE with two features has one pair, (x0, x1) = (0, 3), never seen: with
         // F = 1 it falls back to AODE, which has x0 left
         AnDE a2de(2, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, 1);
@@ -1156,6 +1161,139 @@ TEST_CASE("Xaode: properties of the algorithm", "[Oracle][XA1DE]")
             for (size_t i = 0; i < fold.X_test.size(); ++i) {
                 requireDistribution(aode.predict_proba_spode(fold.X_test[i], parent), expected[i], WEKA);
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// The frequency limit of Webb and of Weka: a SPODE takes part in the
+// prediction of an instance only if the value the instance gives to its
+// superparent appears in at least min_frequency training instances. If none
+// does, the answer is naive Bayes
+// ---------------------------------------------------------------------
+TEST_CASE("XA1DE is the A1DE of Weka", "[Oracle][XA1DE]")
+{
+    // With its default hyperparameters (min_frequency 1) and the m-estimate
+    // with m = 1, which are the default options of Weka, on every test instance
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders", "spambase");
+    auto fold = load_fold(dataset);
+    REQUIRE(fold.weka.at("a1de").at("options").get<std::string>() == "-F 1 -M 1.0");
+    auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+    bayesnet::XA1DE clf;
+    clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, bayesnet::Smoothing::mEstimate());
+    auto X_test = columns(fold.X_test, fold.cardinality.size());
+    auto proba = clf.predict_proba(X_test);
+    auto result = compare_with_weka(fold, "a1de", [&](size_t i) { return proba[i]; });
+    INFO("Dataset: " << dataset << " largest difference: " << result.maxDifference);
+    REQUIRE(result.differentPredictions == 0);
+    REQUIRE(result.maxDifference <= WEKA);
+}
+
+TEST_CASE("The frequency limit: the oracle, the engine and XA1DE against Weka", "[Oracle][XA1DE]")
+{
+    // The A1DE of Weka with a limit of 30 instances, which leaves some
+    // superparents out, and with a limit that no value reaches, which is naive
+    // Bayes for every instance
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders", "spambase");
+    const std::string model = GENERATE("a1de_f30", "a1de_nb");
+    const long limit = model == "a1de_f30" ? 30 : 1000000;
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << model);
+    REQUIRE(fold.weka.at(model).at("options").get<std::string>() == "-F " + std::to_string(limit) + " -M 1.0");
+    auto check = [&](const Answers& proba) {
+        auto result = compare_with_weka(fold, model, [&](size_t i) { return proba[i]; });
+        INFO("largest difference: " << result.maxDifference);
+        REQUIRE(result.differentPredictions == 0);
+        REQUIRE(result.maxDifference <= WEKA);
+    };
+    AnDE oracle(1, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, limit);
+    oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, std::vector<double>(fold.X_train.size(), 1.0));
+    SECTION("The oracle")
+    {
+        Answers proba;
+        int naiveBayes = 0;
+        for (const auto& x : fold.X_test) {
+            proba.push_back(oracle.posterior(x));
+            naiveBayes += oracle.orderUsed(x) == 0 ? 1 : 0;
+        }
+        check(proba);
+        if (model == "a1de_nb") REQUIRE(naiveBayes == static_cast<int>(fold.X_test.size()));
+    }
+    SECTION("The engine")
+    {
+        auto aode = fitted_aode(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, bayesnet::Smoothing::mEstimate());
+        aode.setMinFrequency(limit);
+        Answers proba;
+        for (const auto& x : fold.X_test) proba.push_back(aode.predict_proba(x));
+        check(proba);
+    }
+    SECTION("XA1DE")
+    {
+        auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+        bayesnet::XA1DE clf;
+        clf.setHyperparameters({ { "min_frequency", limit } });
+        clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, bayesnet::Smoothing::mEstimate());
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        check(clf.predict_proba(X_test));
+    }
+}
+TEST_CASE("Xaode: the frequency limit", "[Oracle][XA1DE]")
+{
+    SECTION("By hand")
+    {
+        // The numbers of "Oracle: AODE computed by hand". x = (0, 3): x0 = 0 is
+        // in 3 instances and x1 = 3 in none
+        const Instance unseen = { 0, 3 };
+        auto additive = fitted_aode(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, bayesnet::Smoothing::additive());
+        auto mEstimate = fitted_aode(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, bayesnet::Smoothing::mEstimate());
+        // Without a limit, which is how the engine starts, both SPODE take part
+        REQUIRE(mEstimate.getMinFrequency() == 0);
+        requireDistribution(mEstimate.predict_proba(unseen), { 8.0 / 15, 7.0 / 15 }, HAND);
+        // Limit 1: only x0 is a valid superparent, and AODE is that SPODE
+        additive.setMinFrequency(1);
+        mEstimate.setMinFrequency(1);
+        requireDistribution(additive.predict_proba(unseen), { 4.0 / 7, 3.0 / 7 }, HAND);
+        requireDistribution(mEstimate.predict_proba(unseen), { 6.0 / 11, 5.0 / 11 }, HAND);
+        // Limit 3: x0 = 0 has exactly 3 instances and still takes part
+        mEstimate.setMinFrequency(3);
+        requireDistribution(mEstimate.predict_proba(unseen), { 6.0 / 11, 5.0 / 11 }, HAND);
+        // Limit 4: no superparent is valid and the answer is naive Bayes
+        //   M_ESTIMATE  P(c) = 7/12, 5/12;  P(x0=0 | c) = 5/8, 1/2;  P(x1=3 | c) = 1/16, 1/12
+        //   ADDITIVE    P(c) = 4/7, 3/7;    P(x0=0 | c) = 3/5, 1/2;  P(x1=3 | c) = 1/7, 1/6
+        additive.setMinFrequency(4);
+        mEstimate.setMinFrequency(4);
+        requireDistribution(additive.predict_proba(unseen), { 48.0 / 83, 35.0 / 83 }, HAND);
+        requireDistribution(mEstimate.predict_proba(unseen), { 21.0 / 37, 16.0 / 37 }, HAND);
+        // The limit counts instances, not weights, and can be taken away again
+        mEstimate.setMinFrequency(0);
+        requireDistribution(mEstimate.predict_proba(unseen), { 8.0 / 15, 7.0 / 15 }, HAND);
+        REQUIRE_THROWS_AS(mEstimate.setMinFrequency(-1), std::invalid_argument);
+    }
+    SECTION("Against the oracle")
+    {
+        std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
+        auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::mEstimate(), bayesnet::Smoothing::mEstimate(3.0));
+        const long limit = GENERATE(1, 2, 10, 40, 100000);
+        auto fold = load_fold(dataset);
+        INFO(dataset << " " << smoothing.toString() << " limit " << limit);
+        // Weights that are not uniform: the limit counts instances
+        const auto weights = scaled_weights(fold.X_train.size(), fold.X_train.size() * 0.37);
+        auto proba = [&]() {
+            auto data = library_data(fold.X_train, fold.y_train, {}, fold.cardinality, fold.numClasses);
+            auto X_train = columns(fold.X_train, fold.cardinality.size());
+            auto y_train = fold.y_train;
+            bayesnet::Xaode aode;
+            aode.setMinFrequency(limit); // before the fit, and the fit keeps it
+            aode.fit(X_train, y_train, data.features, data.className, data.states, torch::tensor(weights, torch::kFloat64), true, smoothing);
+            REQUIRE(aode.getMinFrequency() == limit);
+            Answers answers;
+            for (const auto& x : fold.X_test) answers.push_back(aode.predict_proba(x));
+            return answers;
+        }();
+        AnDE oracle(1, Aggregation::JOINT, smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE, smoothing.value(), limit);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
         }
     }
 }

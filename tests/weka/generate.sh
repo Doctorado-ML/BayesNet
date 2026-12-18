@@ -38,12 +38,17 @@ for fold in "$tmp"/*_train.arff; do
     # the first two. Without children, what they answer is the root of the model
     java -cp "$CP:$tmp" WekaAnDE a1de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_spode_root.json" 1
     java -cp "$CP:$tmp" WekaAnDE a2de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_sp2de_root.json" 2
+    # The frequency limit: the A1DE with a limit of 30 instances, which leaves
+    # some superparents out, and with one that no value reaches, which is naive
+    # Bayes for every instance
+    java -cp "$CP:$tmp" WekaAnDE a1de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_a1de_f30.json" 0 30
+    java -cp "$CP:$tmp" WekaAnDE a1de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_a1de_nb.json" 0 1000000
     python3 - "$tmp" "$dataset" <<'PY'
 import json, sys
 tmp, dataset = sys.argv[1:]
 fold = json.load(open(f"{tmp}/{dataset}.json"))
 fold["weka"] = {"version": "Weka 3.9.3, package AnDE 1.2.1 (N. Zaidi)"}
-for model in ("a1de", "a2de", "spode_root", "sp2de_root"):
+for model in ("a1de", "a2de", "spode_root", "sp2de_root", "a1de_f30", "a1de_nb"):
     fold["weka"][model] = json.load(open(f"{tmp}/{dataset}_{model}.json"))
     assert len(fold["weka"][model]["proba"]) == len(fold["test"]["y"])
 with open(f"tests/data/weka/{dataset}.json", "w") as f:

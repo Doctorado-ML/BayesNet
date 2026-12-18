@@ -99,8 +99,8 @@ TEST_CASE("XA1DE without smoothing answers a distribution", "[XA1DE]")
 TEST_CASE("XA1DE rejects the hyperparameters it does not have", "[XA1DE]")
 {
     auto clf = bayesnet::XA1DE();
-    // It has none: only the empty object is valid
-    REQUIRE(clf.getValidHyperparameters().empty());
+    // Its only hyperparameter is min_frequency
+    REQUIRE(clf.getValidHyperparameters() == std::vector<std::string>{ "min_frequency" });
     REQUIRE_NOTHROW(clf.setHyperparameters(nlohmann::json::object()));
     // A name that does not exist
     REQUIRE_THROWS_AS(clf.setHyperparameters({ { "no_such_thing", 1 } }), std::invalid_argument);
@@ -116,4 +116,30 @@ TEST_CASE("XA1DE rejects the hyperparameters it does not have", "[XA1DE]")
     auto raw = RawDatasets("iris", true);
     clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
     REQUIRE(clf.score(raw.Xv, raw.yv) > 0.9);
+}
+TEST_CASE("XA1DE: the min_frequency hyperparameter", "[XA1DE]")
+{
+    auto raw = RawDatasets("glass", true);
+    auto probabilities = [&](const nlohmann::json& hyperparameters) {
+        auto clf = bayesnet::XA1DE();
+        clf.setHyperparameters(hyperparameters);
+        clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+        return clf.predict_proba(raw.Xv);
+    };
+    // 1 by default, as Weka. On the training data every value has been seen, so
+    // 0, which takes the limit away, gives the same
+    auto byDefault = probabilities(nlohmann::json::object());
+    REQUIRE(probabilities({ { "min_frequency", 1 } }) == byDefault);
+    REQUIRE(probabilities({ { "min_frequency", 0 } }) == byDefault);
+    // A limit that leaves superparents out changes the answers
+    REQUIRE(probabilities({ { "min_frequency", 30 } }) != byDefault);
+    // Values that are not a count of instances
+    auto clf = bayesnet::XA1DE();
+    for (const nlohmann::json& value : { nlohmann::json(-1), nlohmann::json(1.5), nlohmann::json("1"), nlohmann::json(true), nlohmann::json(nullptr) }) {
+        INFO(value.dump());
+        REQUIRE_THROWS_AS(clf.setHyperparameters({ { "min_frequency", value } }), std::invalid_argument);
+    }
+    REQUIRE_THROWS_WITH(clf.setHyperparameters({ { "min_frequency", -1 } }), Catch::Matchers::ContainsSubstring("min_frequency"));
+    // A valid value next to a name that does not exist is rejected too
+    REQUIRE_THROWS_AS(clf.setHyperparameters({ { "min_frequency", 2 }, { "no_such_thing", 1 } }), std::invalid_argument);
 }
