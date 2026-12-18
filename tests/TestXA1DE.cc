@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "bayesnet/ensembles/XA1DE.h"
 #include "bayesnet/classifiers/XSPODE.h"
 #include "TestUtils.h"
@@ -72,4 +73,25 @@ TEST_CASE("M_ESTIMATE smooths every table of XA1DE", "[XA1DE]")
     }
     // It is not the additive smoothing: the mass is shared among the cells
     REQUIRE(distance(additive, mEstimate) > 1e-3);
+}
+TEST_CASE("XA1DE rejects the hyperparameters it does not have", "[XA1DE]")
+{
+    auto clf = bayesnet::XA1DE();
+    // It has none: only the empty object is valid
+    REQUIRE(clf.getValidHyperparameters().empty());
+    REQUIRE_NOTHROW(clf.setHyperparameters(nlohmann::json::object()));
+    // A name that does not exist
+    REQUIRE_THROWS_AS(clf.setHyperparameters({ { "no_such_thing", 1 } }), std::invalid_argument);
+    REQUIRE_THROWS_WITH(clf.setHyperparameters({ { "no_such_thing", 1 } }), Catch::Matchers::ContainsSubstring("no_such_thing"));
+    // Hyperparameters of the boosted ensembles, which XA1DE inherits the class
+    // of but does not use
+    for (const nlohmann::json& hyperparameters : { nlohmann::json{ { "order", "rand" } }, nlohmann::json{ { "bisection", true } },
+             nlohmann::json{ { "predict_voting", true } }, nlohmann::json{ { "joint_parents", false } } }) {
+        INFO(hyperparameters.dump());
+        REQUIRE_THROWS_AS(clf.setHyperparameters(hyperparameters), std::invalid_argument);
+    }
+    // And the model still fits and answers after a rejection
+    auto raw = RawDatasets("iris", true);
+    clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    REQUIRE(clf.score(raw.Xv, raw.yv) > 0.9);
 }

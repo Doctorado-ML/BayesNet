@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`XA1DE` rejects the hyperparameters it does not have** (step 2.1 of the 2.0.0 development). `ExpClf::setHyperparameters` had an empty body, so `XA1DE` took any hyperparameter, known or not, and did nothing with it: a misspelt name or a hyperparameter of another model went unnoticed. It now throws `std::invalid_argument` for anything but the empty object, as the rest of the library does. **Code that passed hyperparameters to `XA1DE` stops working**; they never had any effect. Results do not change and the golden regression net passes without regenerating any value. New test in `TestXA1DE.cc`, written before the change and seen failing.
 - **`XSpode`, `XSp2de` and `XA1DE` kept the counts of their previous fit.** A model of these three that was fitted a second time added the new counts to the old ones: the tables were sized with `resize(n, 0.0)`, which only zeroes the new elements, and the engine of `XA1DE` also kept its probabilities and its list of active parents. They now forget the previous fit, as `XA2DE` and the models on `Network` already did.
   - The ensembles create a new model for every iteration, so their results do not change and the golden regression net passes without regenerating any value.
   - `TestBayesModels` fits the same `XSpode` on glass, iris, ecoli and diabetes and had the wrong scores as expected values (iris 0.8533, ecoli 0.6964, diabetes 0.6315). They are now those of `SPODE`, the same model on `Network` (0.9733, 0.8810, 0.8021).
