@@ -63,6 +63,8 @@ namespace bayesnet {
         // Class counts
         std::vector<double> classCounts_;  // [c], accumulative
         std::vector<double> classPriors_;  // [c], after normalization
+        // The root is the joint p(c, x_sp), kept in spFeatureProbs_ (m-estimate)
+        bool jointRoot_ = false;
 
         // For p(x_sp = spVal | c)
         std::vector<double> spFeatureCounts_; // [spVal * statesClass_ + c]

@@ -7,7 +7,11 @@
 // reference values of tests/data/weka. Adapted from tests/WekaA1DE.java and
 // tests/WekaA2DE.java of the BoostA2DE experiment audit.
 //
-// usage: java WekaAnDE a1de|a2de train.arff test.arff out.json
+// With a number of features as the last argument only the first ones are kept:
+// the A1DE of one feature is a SPODE without children and the A2DE of two a
+// SP2DE without children, so what they answer is the root of the model alone.
+//
+// usage: java WekaAnDE a1de|a2de train.arff test.arff out.json [features]
 import java.io.PrintWriter;
 import weka.classifiers.AbstractClassifier;
 import weka.classifiers.bayes.AveragedNDependenceEstimators.A1DE;
@@ -18,6 +22,12 @@ import weka.core.converters.ConverterUtils.DataSource;
 public class WekaAnDE {
     public static void main(String[] a) throws Exception {
         Instances train = DataSource.read(a[1]), test = DataSource.read(a[2]);
+        if (a.length > 4) {
+            for (int j = train.numAttributes() - 2; j >= Integer.parseInt(a[4]); j--) {
+                train.deleteAttributeAt(j);
+                test.deleteAttributeAt(j);
+            }
+        }
         train.setClassIndex(train.numAttributes() - 1);
         test.setClassIndex(test.numAttributes() - 1);
         AbstractClassifier clf = a[0].equals("a1de") ? new A1DE() : new A2DE();

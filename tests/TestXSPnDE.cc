@@ -133,10 +133,11 @@ TEST_CASE("Check different smoothing", "[XSP2DE]")
   REQUIRE(score == Catch::Approx(1.0).epsilon(raw.epsilon));
   REQUIRE(score2 == Catch::Approx(1.0).epsilon(raw.epsilon));
   REQUIRE(score3 == Catch::Approx(1.0).epsilon(raw.epsilon));
-  // CESTNIK is now a real m-estimate (not a silent no-op that falls back to no
-  // smoothing): it produces a genuinely smoothed model, so its score differs
-  // from the unsmoothed NONE run.
-  REQUIRE(score4 == Catch::Approx(0.866667).epsilon(raw.epsilon));
+  // The m-estimate with m = N, as many pseudo instances as the dataset has. It
+  // was the CESTNIK of 1.5.1 (0.866667) while the root was
+  // P(c) P(sp1, sp2 | c); since 2.0.0 the root is the joint P(c, sp1, sp2).
+  // Either way it smooths, so its score differs from the unsmoothed NONE run.
+  REQUIRE(score4 == Catch::Approx(0.8).epsilon(raw.epsilon));
   REQUIRE(score4 != Catch::Approx(score3).epsilon(raw.epsilon));
 }
 TEST_CASE("Check rest", "[XSP2DE]")

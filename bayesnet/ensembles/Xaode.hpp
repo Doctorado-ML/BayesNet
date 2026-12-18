@@ -228,11 +228,17 @@ namespace bayesnet {
             // (2) p(x_i=si | c) => classFeatureProbs_
             int idx, sf;
             double denom;
+            // With the m-estimate the root of every SPODE is the joint
+            // p(c, x_i), a single table of statesClass_ * sf cells over the
+            // whole weight, as in Webb and in Weka. It is stored in
+            // classFeatureProbs_ and the predictions do not multiply by p(c)
+            jointRoot_ = smoothing_.jointRoot();
             for (int feature = 0; feature < nFeatures_; ++feature) {
                 sf = states_[feature];
-                const double a = smoothingPseudocount(sf);
+                const int rootCard = jointRoot_ ? statesClass_ * sf : sf;
+                const double a = smoothingPseudocount(rootCard);
                 for (int c = 0; c < statesClass_; ++c) {
-                    denom = classCounts_[c] + a * sf;
+                    denom = (jointRoot_ ? totalCount : classCounts_[c]) + a * rootCard;
                     for (int sf_value = 0; sf_value < sf; ++sf_value) {
                         idx = (featureClassOffset_[feature] + sf_value) * statesClass_ + c;
                         classFeatureProbs_[idx] = (classFeatureCounts_[idx] + a) / denom;
@@ -306,7 +312,7 @@ namespace bayesnet {
             int sp = instance[parent];
             localOffset = (featureClassOffset_[parent] + sp) * statesClass_;
             for (int c = 0; c < statesClass_; ++c) {
-                spodeProbs[c] = classFeatureProbs_[localOffset + c] * classPriors_[c] * initializer_;
+                spodeProbs[c] = classFeatureProbs_[localOffset + c] * rootPrior(c) * initializer_;
             }
             int idx, base, sc, parent_offset;
             for (int child = 0; child < nFeatures_; ++child) {
@@ -366,7 +372,7 @@ namespace bayesnet {
                 }
                 localOffset = (featureClassOffset_[feature] + instance[feature]) * statesClass_;
                 for (int c = 0; c < statesClass_; ++c) {
-                    spodeProbs[feature][c] = classFeatureProbs_[localOffset + c] * classPriors_[c] * initializer_;
+                    spodeProbs[feature][c] = classFeatureProbs_[localOffset + c] * rootPrior(c) * initializer_;
                 }
             }
             int idx, base, sp, sc, parent_offset;
@@ -408,6 +414,12 @@ namespace bayesnet {
             // Normalize the probabilities
             normalize(probs);
             return probs;
+        }
+        // What multiplies the root table: p(c), or nothing when the table is
+        // already the joint p(c, x_i)
+        double rootPrior(int c) const
+        {
+            return jointRoot_ ? 1.0 : classPriors_[c];
         }
         void normalize(std::vector<double>& probs) const
         {
@@ -499,6 +511,8 @@ namespace bayesnet {
         // Sum of the weights of the training instances: the pseudocount is stated in
         // instances and an instance is worth weightSum_ / m
         double weightSum_ = 0.0;
+        // The root tables are joints p(c, x_i) (m-estimate)
+        bool jointRoot_ = false;
         int numInstances_ = 0;
         double initializer_ = 1.0;
         std::vector<int> active_parents;

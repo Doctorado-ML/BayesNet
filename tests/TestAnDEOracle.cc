@@ -718,6 +718,231 @@ TEST_CASE("Oracle: XA1DE adds one instance to every cell", "[Oracle][Smoothing]"
     }
 }
 
+// ---------------------------------------------------------------------
+// M_ESTIMATE in the AnDE family: the root is the joint of the class and the
+// superparents, P(c, x_S) = (n + M / (K |S|)) / (W + M) with M = m W / N, as in
+// Webb and in Weka, and not the product of P(c) and P(x_S | c)
+// ---------------------------------------------------------------------
+namespace {
+    // The first `numFeatures` features of a fold
+    Fold first_features(const Fold& fold, size_t numFeatures)
+    {
+        Fold result = fold;
+        result.cardinality.resize(numFeatures);
+        for (auto* X : { &result.X_train, &result.X_test }) {
+            for (auto& x : *X) x.resize(numFeatures);
+        }
+        return result;
+    }
+    // Whether every value of x appears in train: the frequency limit of Weka
+    // leaves no superparent out
+    bool every_value_seen(const Fold& fold, const Instance& x)
+    {
+        for (size_t f = 0; f < x.size(); ++f) {
+            bool seen = false;
+            for (const auto& t : fold.X_train) {
+                if (t[f] == x[f]) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen) return false;
+        }
+        return true;
+    }
+    // Whether x, with all its values together, appears in train
+    bool instance_seen(const Fold& fold, const Instance& x)
+    {
+        return std::find(fold.X_train.begin(), fold.X_train.end(), x) != fold.X_train.end();
+    }
+    // Answers of a classifier of the library fitted on the dataset computed by
+    // hand, with weights (none: the ones of the classifier, 1 / N)
+    template <typename Model>
+    std::vector<double> hand_answer(Model& clf, const Instance& x, const bayesnet::Smoothing& smoothing, const std::vector<double>& weights = {})
+    {
+        auto data = library_data(HAND_X, HAND_Y, { x }, HAND_CARDINALITY, HAND_CLASSES);
+        auto dataset = torch::cat({ data.X_train, data.y_train.view({ 1, -1 }) }, 0);
+        auto w = weights.empty() ? torch::full({ static_cast<int64_t>(HAND_X.size()) }, 1.0 / HAND_X.size(), torch::kFloat64)
+                                 : torch::tensor(weights, torch::kFloat64);
+        clf.fit(dataset, data.features, data.className, data.states, w, smoothing);
+        auto X_test = columns({ x }, HAND_CARDINALITY.size());
+        return clf.predict_proba(X_test)[0];
+    }
+}
+TEST_CASE("M_ESTIMATE: the root of the engines is a joint, by hand", "[Oracle][Smoothing]")
+{
+    // The dataset and the numbers of "Oracle: SPODE computed by hand"
+    const Instance x = { 0, 1 };
+    const Instance unseen = { 0, 3 };
+    const auto m1 = bayesnet::Smoothing::mEstimate();
+    SECTION("XSpode")
+    {
+        //   P(c, x0=0)         = (2+1/(2*2))/(5+1) = 3/8     (1+1/4)/6 = 5/24
+        //   P(x1=1 | c, x0=0)  = (1+1/4)/(2+1) = 5/12        (0+1/4)/(1+1) = 1/8
+        //   posterior          = 6/7                         1/7
+        // With the root as P(c) P(x0 | c) it would be 7/12 5/8 5/12 and
+        // 5/12 1/2 1/8: 35/41 and 6/41
+        bayesnet::XSpode sp0(0);
+        requireDistribution(hand_answer(sp0, x, m1), { 6.0 / 7, 1.0 / 7 }, HAND);
+        requireDistribution(hand_answer(sp0, unseen, m1), { 6.0 / 11, 5.0 / 11 }, HAND);
+        requireDistribution(hand_answer(sp0, x, bayesnet::Smoothing::mEstimate(2.0)), { 15.0 / 19, 4.0 / 19 }, HAND);
+        //   P(c, x1=1)         = (2+1/(2*4))/(5+1) = 17/48   (0+1/8)/6 = 1/48
+        //   P(x0=0 | c, x1=1)  = (1+1/2)/(2+1) = 1/2         (0+1/2)/(0+1) = 1/2
+        bayesnet::XSpode sp1(1);
+        requireDistribution(hand_answer(sp1, x, m1), { 17.0 / 18, 1.0 / 18 }, HAND);
+        // x1 = 3 never seen: both classes get the same joint
+        requireDistribution(hand_answer(sp1, unseen, m1), { 0.5, 0.5 }, HAND);
+    }
+    SECTION("XSpode with weights")
+    {
+        // Weights 1, 2, 1, 1, 3 (W = 8, N = 5, M = 8/5) and superparent x1 = 1:
+        // n(c, x1=1) = 3, 0;  n(c, x1=1, x0=0) = 2, 0
+        //   P(c, x1=1)         = (3+(8/5)/8)/(8+8/5) = 1/3     ((8/5)/8)/(48/5) = 1/48
+        //   P(x0=0 | c, x1=1)  = (2+4/5)/(3+8/5) = 14/23       (4/5)/(8/5) = 1/2
+        //   joint              = 14/69                         1/96
+        //   posterior          = 448/471                       23/471
+        bayesnet::XSpode sp1(1);
+        const std::vector<double> weights = { 1.0, 2.0, 1.0, 1.0, 3.0 };
+        requireDistribution(hand_answer(sp1, x, m1, weights), { 448.0 / 471, 23.0 / 471 }, HAND);
+        // The same weights adding up to 1
+        std::vector<double> normalized = weights;
+        for (auto& w : normalized) w /= 8.0;
+        requireDistribution(hand_answer(sp1, x, m1, normalized), { 448.0 / 471, 23.0 / 471 }, HAND);
+    }
+    SECTION("XSp2de")
+    {
+        // Both features are superparents and there are no children:
+        //   P(c, x0=0, x1=1) = (1+1/(2*8))/(5+1) = 17/96     (0+1/16)/6 = 1/96
+        bayesnet::XSp2de sp2(0, 1);
+        requireDistribution(hand_answer(sp2, x, m1), { 17.0 / 18, 1.0 / 18 }, HAND);
+        // x1 = 3 never seen
+        requireDistribution(hand_answer(sp2, unseen, m1), { 0.5, 0.5 }, HAND);
+    }
+    SECTION("XSp2de with independent superparents has no joint: table by table")
+    {
+        //   P(c)         = (3+1/2)/6 = 7/12        (2+1/2)/6 = 5/12
+        //   P(x0=0 | c)  = (2+1/2)/(3+1) = 5/8     (1+1/2)/(2+1) = 1/2
+        //   P(x1=1 | c)  = (2+1/4)/(3+1) = 9/16    (0+1/4)/(2+1) = 1/12
+        //   joint        = 105/512                 5/288
+        bayesnet::XSp2de sp2(0, 1);
+        sp2.setHyperparameters({ { "joint_parents", false } });
+        requireDistribution(hand_answer(sp2, x, m1), { 189.0 / 205, 16.0 / 205 }, HAND);
+    }
+    SECTION("Xaode and Xaode2de")
+    {
+        auto data = library_data(HAND_X, HAND_Y, { x }, HAND_CARDINALITY, HAND_CLASSES);
+        auto X_train = columns(HAND_X, HAND_CARDINALITY.size());
+        auto y_train = HAND_Y;
+        auto w = torch::full({ 5 }, 1.0, torch::kFloat64);
+        // AODE: the sum of the joints of the two SPODE, 5/32 + 17/96 and 5/192 + 1/96
+        bayesnet::Xaode aode;
+        aode.fit(X_train, y_train, data.features, data.className, data.states, w, true, m1);
+        requireDistribution(aode.predict_proba(x), { 64.0 / 71, 7.0 / 71 }, HAND);
+        // A2DE: its only SP2DE
+        bayesnet::Xaode2de a2de;
+        a2de.fit(X_train, y_train, data.features, data.className, data.states, w, true, m1);
+        requireDistribution(a2de.predict_proba(x), { 17.0 / 18, 1.0 / 18 }, HAND);
+    }
+}
+TEST_CASE("Oracle: the engines with the m-estimate", "[Oracle][Smoothing]")
+{
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
+    const double m = GENERATE(1.0, 3.0);
+    // Uniform weights adding up to 1 and to N, and weights that are not uniform
+    const std::string kind = GENERATE("1/N", "1", "not uniform");
+    auto fold = load_fold(dataset);
+    const size_t n = fold.X_train.size();
+    const auto weights = kind == "1/N" ? std::vector<double>(n, 1.0 / n) : kind == "1" ? std::vector<double>(n, 1.0) : scaled_weights(n, n * 0.37);
+    const auto smoothing = bayesnet::Smoothing::mEstimate(m);
+    INFO(dataset << " m " << m << " weights " << kind);
+    SECTION("XSpode is a SPODE")
+    {
+        auto proba = engine_answers("XSpode", fold, weights, smoothing);
+        SPnDE oracle({ 1 }, Estimate::M_ESTIMATE, m);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("XSp2de is a SP2DE")
+    {
+        auto proba = engine_answers("XSp2de", fold, weights, smoothing);
+        SPnDE oracle({ 0, 2 }, Estimate::M_ESTIMATE, m);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("Xaode is the sum of the joints of every SPODE")
+    {
+        auto proba = engine_answers("Xaode", fold, weights, smoothing);
+        AnDE oracle(1, Aggregation::JOINT, Estimate::M_ESTIMATE, m, 0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("Xaode2de is the mean of the posteriors of every SP2DE")
+    {
+        auto proba = engine_answers("Xaode2de", fold, weights, smoothing);
+        AnDE oracle(2, Aggregation::POSTERIOR, Estimate::M_ESTIMATE, m, 0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, weights);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+}
+TEST_CASE("M_ESTIMATE: the same answers as Weka", "[Oracle][Smoothing]")
+{
+    // Weka with its default options is the m-estimate with m = 1. Its frequency
+    // limit, which the library does not have yet, leaves out the superparents
+    // whose values do not appear (together, when they are two) in train: those
+    // test instances are not compared.
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders", "spambase");
+    auto fold = load_fold(dataset);
+    const auto smoothing = bayesnet::Smoothing::mEstimate();
+    auto compare = [&](const Fold& used, const std::string& model, const Answers& proba, bool together) {
+        const auto& expected = fold.weka.at(model).at("proba");
+        REQUIRE(fold.weka.at(model).at("options").get<std::string>() == "-F 1 -M 1.0");
+        REQUIRE(expected.size() == proba.size());
+        int compared = 0;
+        for (size_t i = 0; i < proba.size(); ++i) {
+            if (!(together ? instance_seen(used, used.X_test[i]) : every_value_seen(used, used.X_test[i]))) continue;
+            INFO(dataset << " " << model << " test instance " << i);
+            requireDistribution(proba[i], expected[i].get<std::vector<double>>(), WEKA);
+            ++compared;
+        }
+        REQUIRE(compared * 10 >= static_cast<int>(proba.size()) * 9);
+    };
+    SECTION("A single superparent and no children: the root alone")
+    {
+        // The A1DE of Weka on the first feature and its A2DE on the first two
+        for (double weight : { 1.0, 1.0 / fold.X_train.size() }) {
+            const std::vector<double> weights(fold.X_train.size(), weight);
+            for (const std::string model : { "spode_root", "sp2de_root" }) {
+                auto used = first_features(fold, model == "spode_root" ? 1 : 2);
+                auto data = library_data(used.X_train, used.y_train, used.X_test, used.cardinality, used.numClasses);
+                auto train = torch::cat({ data.X_train, data.y_train.view({ 1, -1 }) }, 0);
+                auto w = torch::tensor(weights, torch::kFloat64);
+                auto X_test = columns(used.X_test, used.cardinality.size());
+                if (model == "spode_root") {
+                    bayesnet::XSpode clf(0);
+                    clf.fit(train, data.features, data.className, data.states, w, smoothing);
+                    compare(used, model, clf.predict_proba(X_test), true);
+                } else {
+                    bayesnet::XSp2de clf(0, 1);
+                    clf.fit(train, data.features, data.className, data.states, w, smoothing);
+                    compare(used, model, clf.predict_proba(X_test), true);
+                }
+            }
+        }
+    }
+    SECTION("Xaode with weights of 1 is the A1DE of Weka")
+    {
+        compare(fold, "a1de", engine_answers("Xaode", fold, std::vector<double>(fold.X_train.size(), 1.0), smoothing), false);
+    }
+}
+
 // Not a test: writes the folds that tests/weka/generate.sh gives to Weka. It is
 // hidden, so it only runs when asked for by name, with the folder in
 // WEKA_DUMP_DIR.

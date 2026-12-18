@@ -1,7 +1,9 @@
 #!/bin/bash
 # Writes tests/data/weka/<dataset>.json: a discretized fold of each dataset and
 # the class distributions that the A1DE and the A2DE of Weka (package AnDE 1.2.1,
-# default options) give for its test part. They are the external reference of
+# default options) give for its test part, with every feature and with a single
+# superparent and no children (spode_root: the first feature; sp2de_root: the
+# first two). They are the external reference of
 # the AnDE family in the test suite (tests/README.md).
 #
 # Not part of the suite: run it only to add a dataset or to regenerate the
@@ -32,12 +34,16 @@ for fold in "$tmp"/*_train.arff; do
     for model in a1de a2de; do
         java -cp "$CP:$tmp" WekaAnDE $model "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_$model.json"
     done
+    # A single superparent: the A1DE of the first feature alone and the A2DE of
+    # the first two. Without children, what they answer is the root of the model
+    java -cp "$CP:$tmp" WekaAnDE a1de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_spode_root.json" 1
+    java -cp "$CP:$tmp" WekaAnDE a2de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_sp2de_root.json" 2
     python3 - "$tmp" "$dataset" <<'PY'
 import json, sys
 tmp, dataset = sys.argv[1:]
 fold = json.load(open(f"{tmp}/{dataset}.json"))
 fold["weka"] = {"version": "Weka 3.9.3, package AnDE 1.2.1 (N. Zaidi)"}
-for model in ("a1de", "a2de"):
+for model in ("a1de", "a2de", "spode_root", "sp2de_root"):
     fold["weka"][model] = json.load(open(f"{tmp}/{dataset}_{model}.json"))
     assert len(fold["weka"][model]["proba"]) == len(fold["test"]["y"])
 with open(f"tests/data/weka/{dataset}.json", "w") as f:
