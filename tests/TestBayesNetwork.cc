@@ -679,9 +679,10 @@ TEST_CASE("Test Smoothing A", "[Network]")
     std::map<std::string, std::vector<int>> states = { { "A", {0, 1} }, { "C", {0, 1, 2} } };
     auto weights = std::vector<double>(C.size(), 1);
     //
-    // Laplace
+    // Laplace: one instance per cell. The weights add up to the number of
+    // instances, so an instance is worth 1
     //
-    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing::additive(C.size()));
+    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing::additive());
     auto cpt_c_laplace = net.getNodes().at("C")->getCPT();
     REQUIRE(cpt_c_laplace.size(0) == 3);
     auto laplace_c = std::vector<float>({ 0.3846, 0.3077, 0.3077 });
@@ -698,9 +699,9 @@ TEST_CASE("Test Smoothing A", "[Network]")
         }
     }
     //
-    // Cestnik
+    // Cestnik: the m estimate with m = 1, one instance shared among the cells
     //
-    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing::mEstimate(C.size()));
+    net.fit(A, C, weights, { "A" }, "C", states, bayesnet::Smoothing::mEstimate());
     auto cpt_c_cestnik = net.getNodes().at("C")->getCPT();
     REQUIRE(cpt_c_cestnik.size(0) == 3);
     auto cestnik_c = std::vector<float>({ 0.3939, 0.3030, 0.3030 });
@@ -744,7 +745,7 @@ TEST_CASE("Test Smoothing B", "[Network]")
     auto weights = std::vector<double>(C.size(), 1);
     // See https://www.overleaf.com/read/tfnhpfysfkfx#2d576c example for calculations
     INFO("Test Smoothing B - Laplace");
-    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::additive(C.size()));
+    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::additive());
     auto laplace_values = std::vector<std::vector<float>>({ {0.377418, 0.622582}, {0.217821, 0.782179} });
     auto laplace_score = net.predict_proba({ {0, 1}, {1, 2}, {2, 3} });
     for (auto i = 0; i < 2; ++i) {
@@ -752,8 +753,9 @@ TEST_CASE("Test Smoothing B", "[Network]")
             REQUIRE(laplace_score.at(i).at(j) == Catch::Approx(laplace_values.at(i).at(j)).margin(threshold));
         }
     }
+    // What 1.5.1 called ORIGINAL with these weights: 1/N of an instance per cell
     INFO("Test Smoothing B - Original");
-    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::additive());
+    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::additive(1.0 / C.size()));
     auto original_values = std::vector<std::vector<float>>({ {0.344769, 0.655231}, {0.0421263, 0.957874} });
     auto original_score = net.predict_proba({ {0, 1}, {1, 2}, {2, 3} });
     for (auto i = 0; i < 2; ++i) {
@@ -762,7 +764,7 @@ TEST_CASE("Test Smoothing B", "[Network]")
         }
     }
     INFO("Test Smoothing B - Cestnik");
-    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::mEstimate(C.size()));
+    net.fit(Data, C, weights, { "X", "Y", "Z" }, "C", states, bayesnet::Smoothing::mEstimate());
     auto cestnik_values = std::vector<std::vector<float>>({ {0.353422, 0.646578}, {0.12364, 0.87636} });
     auto cestnik_score = net.predict_proba({ {0, 1}, {1, 2}, {2, 3} });
     for (auto i = 0; i < 2; ++i) {
@@ -777,6 +779,170 @@ TEST_CASE("Test Smoothing B", "[Network]")
     for (auto i = 0; i < 2; ++i) {
         for (auto j = 0; j < 2; ++j) {
             REQUIRE(nosmooth_score.at(i).at(j) == Catch::Approx(nosmooth_values.at(i).at(j)).margin(threshold));
+        }
+    }
+}
+// A network built by hand, C -> A, C -> B and A -> B, with 10 instances:
+//
+//   i   0  1  2  3  4  5  6  7  8  9
+//   C   1  2  1  0  0  2  0  1  0  2
+//   A   1  1  1  1  1  1  1  0  0  0
+//   B   0  1  2  0  1  2  0  1  2  0
+//
+// Every expected value below is computed on paper from these counts.
+namespace {
+    struct HandNetwork {
+        bayesnet::Network net;
+        std::vector<int> C = { 1, 2, 1, 0, 0, 2, 0, 1, 0, 2 };
+        std::vector<std::vector<int>> X = { { 1, 1, 1, 1, 1, 1, 1, 0, 0, 0 }, { 0, 1, 2, 0, 1, 2, 0, 1, 2, 0 } };
+        std::map<std::string, std::vector<int>> states = { { "A", {0, 1} }, { "B", {0, 1, 2} }, { "C", {0, 1, 2} } };
+        HandNetwork()
+        {
+            net.addNode("A");
+            net.addNode("B");
+            net.addNode("C");
+            net.addEdge("C", "A");
+            net.addEdge("C", "B");
+            net.addEdge("A", "B");
+        }
+        void fit(const std::vector<double>& weights, const bayesnet::Smoothing& smoothing)
+        {
+            net.fit(X, C, weights, { "A", "B" }, "C", states, smoothing);
+        }
+        double c(int c_) { return net.getNodes().at("C")->getCPT().index({ c_ }).item<double>(); }
+        double a(int a_, int c_) { return net.getNodes().at("A")->getCPT().index({ a_, c_ }).item<double>(); }
+        // B has its parents in the order of the edges: C and then A
+        double b(int b_, int c_, int a_) { return net.getNodes().at("B")->getCPT().index({ b_, c_, a_ }).item<double>(); }
+        std::vector<double> all()
+        {
+            std::vector<double> values;
+            for (const auto& name : { "A", "B", "C" }) {
+                auto cpt = net.getNodes().at(name)->getCPT().flatten();
+                for (int i = 0; i < cpt.size(0); ++i) values.push_back(cpt[i].item<double>());
+            }
+            return values;
+        }
+    };
+    const double paper = 1e-12;
+}
+TEST_CASE("Hand built network: additive smoothing", "[Network][Smoothing]")
+{
+    HandNetwork h;
+    // Weights of 1: the counts are 4, 3 and 3 instances of each class
+    h.fit(std::vector<double>(10, 1.0), bayesnet::Smoothing::additive());
+    REQUIRE(h.c(0) == Catch::Approx(5.0 / 13).margin(paper));
+    REQUIRE(h.c(1) == Catch::Approx(4.0 / 13).margin(paper));
+    REQUIRE(h.c(2) == Catch::Approx(4.0 / 13).margin(paper));
+    // A | C = 0: 1 and 3 instances; C = 1 and C = 2: 1 and 2
+    REQUIRE(h.a(0, 0) == Catch::Approx(2.0 / 6).margin(paper));
+    REQUIRE(h.a(1, 0) == Catch::Approx(4.0 / 6).margin(paper));
+    REQUIRE(h.a(0, 1) == Catch::Approx(2.0 / 5).margin(paper));
+    REQUIRE(h.a(1, 1) == Catch::Approx(3.0 / 5).margin(paper));
+    REQUIRE(h.a(0, 2) == Catch::Approx(2.0 / 5).margin(paper));
+    REQUIRE(h.a(1, 2) == Catch::Approx(3.0 / 5).margin(paper));
+    // B | C = 0, A = 1: instances 3, 4 and 6, with B = 0, 1, 0
+    REQUIRE(h.b(0, 0, 1) == Catch::Approx(3.0 / 6).margin(paper));
+    REQUIRE(h.b(1, 0, 1) == Catch::Approx(2.0 / 6).margin(paper));
+    REQUIRE(h.b(2, 0, 1) == Catch::Approx(1.0 / 6).margin(paper));
+    // B | C = 0, A = 0: instance 8, with B = 2
+    REQUIRE(h.b(0, 0, 0) == Catch::Approx(1.0 / 4).margin(paper));
+    REQUIRE(h.b(1, 0, 0) == Catch::Approx(1.0 / 4).margin(paper));
+    REQUIRE(h.b(2, 0, 0) == Catch::Approx(2.0 / 4).margin(paper));
+    // alpha = 0.5
+    h.fit(std::vector<double>(10, 1.0), bayesnet::Smoothing::additive(0.5));
+    REQUIRE(h.c(0) == Catch::Approx(4.5 / 11.5).margin(paper));
+    REQUIRE(h.c(1) == Catch::Approx(3.5 / 11.5).margin(paper));
+    REQUIRE(h.a(1, 0) == Catch::Approx(3.5 / 5).margin(paper));
+    REQUIRE(h.a(1, 1) == Catch::Approx(2.5 / 4).margin(paper));
+    REQUIRE(h.b(0, 0, 1) == Catch::Approx(2.5 / 4.5).margin(paper));
+    REQUIRE(h.b(2, 0, 1) == Catch::Approx(0.5 / 4.5).margin(paper));
+}
+TEST_CASE("Hand built network: m estimate, table by table", "[Network][Smoothing]")
+{
+    HandNetwork h;
+    // m = 1: every table gets one instance, shared among the values of its variable
+    h.fit(std::vector<double>(10, 1.0), bayesnet::Smoothing::mEstimate());
+    REQUIRE(h.c(0) == Catch::Approx((4 + 1.0 / 3) / 11).margin(paper));
+    REQUIRE(h.c(1) == Catch::Approx((3 + 1.0 / 3) / 11).margin(paper));
+    REQUIRE(h.c(2) == Catch::Approx((3 + 1.0 / 3) / 11).margin(paper));
+    REQUIRE(h.a(0, 0) == Catch::Approx(1.5 / 5).margin(paper));
+    REQUIRE(h.a(1, 0) == Catch::Approx(3.5 / 5).margin(paper));
+    REQUIRE(h.a(0, 1) == Catch::Approx(1.5 / 4).margin(paper));
+    REQUIRE(h.a(1, 1) == Catch::Approx(2.5 / 4).margin(paper));
+    REQUIRE(h.b(0, 0, 1) == Catch::Approx((2 + 1.0 / 3) / 4).margin(paper));
+    REQUIRE(h.b(1, 0, 1) == Catch::Approx((1 + 1.0 / 3) / 4).margin(paper));
+    REQUIRE(h.b(2, 0, 1) == Catch::Approx((0 + 1.0 / 3) / 4).margin(paper));
+    REQUIRE(h.b(0, 0, 0) == Catch::Approx((0 + 1.0 / 3) / 2).margin(paper));
+    REQUIRE(h.b(2, 0, 0) == Catch::Approx((1 + 1.0 / 3) / 2).margin(paper));
+    // m = 2
+    h.fit(std::vector<double>(10, 1.0), bayesnet::Smoothing::mEstimate(2.0));
+    REQUIRE(h.c(0) == Catch::Approx((4 + 2.0 / 3) / 12).margin(paper));
+    REQUIRE(h.a(1, 0) == Catch::Approx(4.0 / 6).margin(paper));
+    REQUIRE(h.b(0, 0, 1) == Catch::Approx((2 + 2.0 / 3) / 5).margin(paper));
+}
+TEST_CASE("Hand built network: no smoothing", "[Network][Smoothing]")
+{
+    HandNetwork h;
+    h.fit(std::vector<double>(10, 1.0), bayesnet::Smoothing::none());
+    REQUIRE(h.c(0) == Catch::Approx(0.4).margin(paper));
+    REQUIRE(h.c(1) == Catch::Approx(0.3).margin(paper));
+    REQUIRE(h.a(0, 0) == Catch::Approx(0.25).margin(paper));
+    REQUIRE(h.a(1, 0) == Catch::Approx(0.75).margin(paper));
+    REQUIRE(h.b(0, 0, 1) == Catch::Approx(2.0 / 3).margin(paper));
+    REQUIRE(h.b(1, 0, 1) == Catch::Approx(1.0 / 3).margin(paper));
+    REQUIRE(h.b(2, 0, 1) == 0.0);
+    REQUIRE(h.b(2, 0, 0) == Catch::Approx(1.0).margin(paper));
+}
+TEST_CASE("Hand built network: weights that are not uniform", "[Network][Smoothing]")
+{
+    HandNetwork h;
+    // Instances 0 and 3 weigh 2: the weights add up to 12 with 10 instances,
+    // so an instance is worth 1.2. Weighted counts of the class: 5, 4 and 3
+    std::vector<double> weights = { 2, 1, 1, 2, 1, 1, 1, 1, 1, 1 };
+    h.fit(weights, bayesnet::Smoothing::additive());
+    REQUIRE(h.c(0) == Catch::Approx(6.2 / 15.6).margin(paper));
+    REQUIRE(h.c(1) == Catch::Approx(5.2 / 15.6).margin(paper));
+    REQUIRE(h.c(2) == Catch::Approx(4.2 / 15.6).margin(paper));
+    // A | C = 0: weights 1 and 4; C = 1: 1 and 3; C = 2: 1 and 2
+    REQUIRE(h.a(0, 0) == Catch::Approx(2.2 / 7.4).margin(paper));
+    REQUIRE(h.a(1, 0) == Catch::Approx(5.2 / 7.4).margin(paper));
+    REQUIRE(h.a(1, 1) == Catch::Approx(4.2 / 6.4).margin(paper));
+    REQUIRE(h.a(1, 2) == Catch::Approx(3.2 / 5.4).margin(paper));
+    // B | C = 0, A = 1: instance 3 weighs 2, so B = 0 has 3 and B = 1 has 1
+    REQUIRE(h.b(0, 0, 1) == Catch::Approx(4.2 / 7.6).margin(paper));
+    REQUIRE(h.b(1, 0, 1) == Catch::Approx(2.2 / 7.6).margin(paper));
+    REQUIRE(h.b(2, 0, 1) == Catch::Approx(1.2 / 7.6).margin(paper));
+    h.fit(weights, bayesnet::Smoothing::mEstimate());
+    REQUIRE(h.c(0) == Catch::Approx(5.4 / 13.2).margin(paper));
+    REQUIRE(h.c(2) == Catch::Approx(3.4 / 13.2).margin(paper));
+    REQUIRE(h.a(0, 0) == Catch::Approx(1.6 / 6.2).margin(paper));
+    REQUIRE(h.a(1, 0) == Catch::Approx(4.6 / 6.2).margin(paper));
+    REQUIRE(h.b(0, 0, 1) == Catch::Approx(3.4 / 5.2).margin(paper));
+    REQUIRE(h.b(2, 0, 1) == Catch::Approx(0.4 / 5.2).margin(paper));
+}
+TEST_CASE("The smoothing of a network does not depend on the scale of the weights", "[Network][Smoothing]")
+{
+    // The same weights multiplied by any constant give the same tables:
+    // adding up to 1, to the number of instances or to anything else
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::additive(0.3),
+        bayesnet::Smoothing::mEstimate(), bayesnet::Smoothing::mEstimate(4.0), bayesnet::Smoothing::none());
+    auto base = GENERATE(std::vector<double>(10, 1.0), std::vector<double>({ 2, 1, 1, 2, 1, 1, 1, 1, 1, 1 }),
+        std::vector<double>({ 0.5, 3, 1, 0.25, 1, 2, 1, 4, 1, 0.75 }));
+    INFO(smoothing.toString());
+    double sum = 0.0;
+    for (double w : base) sum += w;
+    HandNetwork reference;
+    reference.fit(base, smoothing);
+    auto expected = reference.all();
+    for (double target : { 1.0, 10.0, 0.01, 12345.0 }) {
+        std::vector<double> weights;
+        for (double w : base) weights.push_back(w * target / sum);
+        HandNetwork h;
+        h.fit(weights, smoothing);
+        auto computed = h.all();
+        REQUIRE(computed.size() == expected.size());
+        for (size_t i = 0; i < computed.size(); ++i) {
+            REQUIRE(computed[i] == Catch::Approx(expected[i]).margin(1e-12));
         }
     }
 }
