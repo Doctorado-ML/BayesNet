@@ -20,6 +20,11 @@
 //   smoothing        ADDITIVE, M_ESTIMATE, NONE, or LEGACY_1_OVER_N: ADDITIVE
 //                    with alpha = value / N, N the training instances of the
 //                    fold, which is what XA1DE gave in 1.5.1 (value = 1)
+//
+// With a prefix, a seed and a fold after the threads, only that fold is run and
+// it is written for Weka: <prefix>_train.arff and <prefix>_test.arff, with the
+// discretized values as the model sees them, and <prefix>_model.json with the
+// class distribution of every test instance in double (XA1DE only).
 #include <atomic>
 #include <chrono>
 #include <fstream>
@@ -55,7 +60,7 @@ static std::unique_ptr<bayesnet::BaseClassifier> create(const std::string& model
 int main(int argc, char** argv)
 {
     if (argc < 8) {
-        std::cerr << "usage: protocol <datasets folder/> <dataset> <model> <hyperparameters> <smoothing> <value> <out.json> [threads]\n";
+        std::cerr << "usage: protocol <datasets folder/> <dataset> <model> <hyperparameters> <smoothing> <value> <out.json> [threads [prefix seed fold]]\n";
         return 2;
     }
     const std::string path = argv[1], name = argv[2], model = argv[3], smoothingKind = argv[5], output = argv[7];
@@ -71,6 +76,48 @@ int main(int argc, char** argv)
     json out = { { "dataset", name }, { "model", model }, { "hyperparameters", hyperparameters }, { "smoothing", smoothingKind },
         { "value", value }, { "bayesnet", project_version.data() }, { "git", git_sha.data() }, { "samples", dataset.getNSamples() },
         { "features", dataset.getNFeatures() }, { "classes", dataset.getNClasses() }, { "folds", json::array() } };
+    if (argc > 11) {
+        // One fold, written for Weka
+        const std::string prefix = argv[9];
+        const int seed = std::stoi(argv[10]), nfold = std::stoi(argv[11]);
+        if (model != "XA1DE") throw std::invalid_argument("The dump for Weka is for XA1DE only");
+        folding::StratifiedKFold fold(5, y, seed);
+        auto [train, test] = fold.getFold(nfold);
+        auto [X_train, X_test, y_train, y_test] = dataset.getTrainTestTensors(train, test);
+        auto states = dataset.getStates();
+        bayesnet::XA1DE clf;
+        clf.setHyperparameters(hyperparameters);
+        const double n = static_cast<double>(y_train.size(0));
+        clf.fit(X_train, y_train, features, className, states,
+            smoothingKind == "LEGACY_1_OVER_N" ? bayesnet::Smoothing::additive(value / n) : bayesnet::Smoothing::fromString(smoothingKind, value));
+        auto Xtr = bayesnet::TensorUtils::to_matrix(X_train), Xte = bayesnet::TensorUtils::to_matrix(X_test);
+        auto ytr = bayesnet::TensorUtils::to_vector<int>(y_train), yte = bayesnet::TensorUtils::to_vector<int>(y_test);
+        for (int part = 0; part < 2; ++part) {
+            const auto& XX = part ? Xte : Xtr;
+            const auto& yy = part ? yte : ytr;
+            std::ofstream arff(prefix + (part ? "_test.arff" : "_train.arff"));
+            arff << "@relation fold\n";
+            for (size_t f = 0; f < features.size(); ++f) {
+                arff << "@attribute a" << f << " {";
+                for (size_t v = 0; v < states.at(features[f]).size(); ++v) arff << (v ? "," : "") << v;
+                arff << "}\n";
+            }
+            arff << "@attribute class {";
+            for (size_t v = 0; v < states.at(className).size(); ++v) arff << (v ? "," : "") << v;
+            arff << "}\n@data\n";
+            for (size_t r = 0; r < yy.size(); ++r) {
+                for (size_t f = 0; f < features.size(); ++f) arff << XX[f][r] << ",";
+                arff << yy[r] << "\n";
+            }
+        }
+        // By vectors, the answer is in double
+        out["seed"] = seed;
+        out["fold"] = nfold;
+        out["y_test"] = yte;
+        out["proba"] = clf.predict_proba(Xte);
+        std::ofstream(prefix + "_model.json") << out.dump();
+        return 0;
+    }
     struct Task { int seed, fold; };
     std::vector<Task> tasks;
     for (int seed : { 42, 123, 456, 789, 1024 }) {
