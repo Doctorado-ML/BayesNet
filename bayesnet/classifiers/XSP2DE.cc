@@ -279,13 +279,20 @@ void XSp2de::computeProbabilities()
   // p(sp1Val, sp2Val | c) joint superparents
   spPairProbs_.resize(spPairCounts_.size());
   int pairCard = sp1Card * sp2Card;
-  double aPair = smoothingPseudocount(pairCard);
+  // With the m-estimate the root is the joint p(c, sp1Val, sp2Val), a single
+  // table of statesClass_ * pairCard cells over the whole weight, as in Webb
+  // and in Weka. It is stored here and predict_proba does not multiply by p(c).
+  // Independent superparents (joint_parents false) have no such joint: their
+  // tables stay one by one
+  jointRoot_ = smoothing_.jointRoot() && jointParents_;
+  const int rootCard = jointRoot_ ? statesClass_ * pairCard : pairCard;
+  double aPair = smoothingPseudocount(rootCard);
   for (int v1 = 0; v1 < sp1Card; v1++) {
     for (int v2 = 0; v2 < sp2Card; v2++) {
       for (int c = 0; c < statesClass_; c++) {
         int idx = (v1 * sp2Card + v2) * statesClass_ + c;
         double num = spPairCounts_[idx] + aPair;
-        double denom = classCounts_[c] + aPair * pairCard;
+        double denom = (jointRoot_ ? totalCount : classCounts_[c]) + aPair * rootCard;
         spPairProbs_[idx] = (denom <= 0.0 ? 0.0 : num / denom);
       }
     }
@@ -423,7 +430,7 @@ std::vector<double> XSp2de::predict_proba(const std::vector<int> &instance) cons
       double pSp2C = sp2FeatureProbs_[sp2Val * statesClass_ + c];
       pParents = pSp1C * pSp2C;
     }
-    logProbs[c] = std::log(pC) + std::log(pParents);
+    logProbs[c] = jointRoot_ ? std::log(pParents) : std::log(pC) + std::log(pParents);
   }
 
   // + sum over child features f of log p(x_f | c, sp1Val, sp2Val)

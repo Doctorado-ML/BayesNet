@@ -90,6 +90,8 @@ class XSp2de : public Classifier {
     std::vector<int> states_;
     std::vector<double> classCounts_;
     std::vector<double> classPriors_;
+    // The root is the joint p(c, sp1, sp2), kept in spPairProbs_ (m-estimate)
+    bool jointRoot_ = false;
     std::vector<double> sp1FeatureCounts_, sp1FeatureProbs_;
     std::vector<double> sp2FeatureCounts_, sp2FeatureProbs_;
     // Joint superparents: p(sp1Val, sp2Val | c). Block layout

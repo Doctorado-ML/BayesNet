@@ -213,10 +213,15 @@ namespace bayesnet {
     // denominator for spVal * statesClass_ + c is just classCounts_[c] + a *
     // (#states of sp)
     int spCard = states_[superParent_];
-    double aSp = smoothingPseudocount(spCard);
+    // With the m-estimate the root is the joint p(c, x_sp), a single table of
+    // statesClass_ * spCard cells over the whole weight, as in Webb and in
+    // Weka. It is stored here and predict_proba does not multiply by p(c)
+    jointRoot_ = smoothing_.jointRoot();
+    const int rootCard = jointRoot_ ? statesClass_ * spCard : spCard;
+    double aSp = smoothingPseudocount(rootCard);
     for (int spVal = 0; spVal < spCard; spVal++) {
       for (int c = 0; c < statesClass_; c++) {
-        double denom = classCounts_[c] + aSp * spCard;
+        double denom = (jointRoot_ ? totalCount : classCounts_[c]) + aSp * rootCard;
         double num = spFeatureCounts_[spVal * statesClass_ + c] + aSp;
         spFeatureProbs_[spVal * statesClass_ + c] = (denom <= 0.0 ? 0.0 : num / denom);
       }
@@ -272,7 +277,7 @@ namespace bayesnet {
     for (int c = 0; c < statesClass_; c++) {
       double pc = classPriors_[c];
       double pSpC = spFeatureProbs_[spVal * statesClass_ + c];
-      logProbs[c] = std::log(pc) + std::log(pSpC);
+      logProbs[c] = jointRoot_ ? std::log(pSpC) : std::log(pc) + std::log(pSpC);
     }
 
     // + sum over child features of log p(x_child | c, x_sp)

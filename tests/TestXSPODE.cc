@@ -119,11 +119,12 @@ TEST_CASE("Test instance predict", "[XSPODE]")
     REQUIRE_THROWS_AS(clf.predict(std::vector<int>({1,2,3,4})), std::out_of_range);
     REQUIRE(clf.predict(std::vector<int>({1,2,2,2})) == 2);
     REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.973333359f));
-    // CESTNIK is a real m-estimate (m=1, uniform prior), not a silent no-op: it
-    // smooths like the other strategies and classifies this instance as ORIGINAL.
+    // The m-estimate with m = N, as many pseudo instances as the dataset has.
+    // It was the CESTNIK of 1.5.1 while the root was P(c) P(x_sp | c); since
+    // 2.0.0 the root is the joint P(c, x_sp) and the answers are others.
     clf.fit(raw.Xt, raw.yt, raw.features, raw.className, raw.states, bayesnet::Smoothing::mEstimate(raw.nSamples));
-    REQUIRE(clf.predict(std::vector<int>({1,2,2,2})) == 2);
-    REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.966666639f));
+    REQUIRE(clf.predict(std::vector<int>({1,2,2,2})) == 1);
+    REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.946666658f));
 }
 TEST_CASE("Test to_string and fitx", "[XSPODE]")
 {

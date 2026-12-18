@@ -152,17 +152,22 @@ namespace bayesnet {
                     classPriors_[c] = (classCounts_[c] + a) / (totalCount + a * statesClass_);
                 }
             }
-            // p(x_p, x_q | c) joint superparents, in place
+            // p(x_p, x_q | c) joint superparents, in place. With the m-estimate
+            // the root is the joint p(c, x_p, x_q), a single table of
+            // statesClass_ * pairCard cells over the whole weight, as in Webb
+            // and in Weka, and predict_proba does not multiply by p(c)
+            jointRoot_ = smoothing_.jointRoot();
             for (int pid = 0; pid < nPairs_; ++pid) {
                 int sp = states_[parent1_[pid]], sq = states_[parent2_[pid]];
                 int pairCard = sp * sq;
-                double a = smoothingPseudocount(pairCard);
+                const int rootCard = jointRoot_ ? statesClass_ * pairCard : pairCard;
+                double a = smoothingPseudocount(rootCard);
                 long off = parentOffset_[pid];
                 for (int v1 = 0; v1 < sp; ++v1) {
                     for (int v2 = 0; v2 < sq; ++v2) {
                         for (int c = 0; c < statesClass_; ++c) {
                             long idx = off + (v1 * sq + v2) * statesClass_ + c;
-                            double denom = classCounts_[c] + a * pairCard;
+                            double denom = (jointRoot_ ? totalCount : classCounts_[c]) + a * rootCard;
                             parentCounts_[idx] = (denom <= 0.0) ? 0.0 : (parentCounts_[idx] + a) / denom;
                         }
                     }
@@ -222,7 +227,7 @@ namespace bayesnet {
                         // tables; joint is the default and only stored form here.
                         pParents = parentCounts_[parentOffset_[pid] + (sp * qCard + sq) * statesClass_ + c];
                     }
-                    logp[c] = std::log(classPriors_[c]) + std::log(pParents);
+                    logp[c] = jointRoot_ ? std::log(pParents) : std::log(classPriors_[c]) + std::log(pParents);
                 }
                 // + sum over children of log p(x_k | c, x_p, x_q)
                 for (int k = 0; k < nFeatures_; ++k) {
@@ -311,6 +316,8 @@ namespace bayesnet {
         // Sum of the weights of the training instances: the pseudocount is stated in
         // instances and an instance is worth weightSum_ / m
         double weightSum_ = 0.0;
+        // The root tables are joints p(c, x_p, x_q) (m-estimate)
+        bool jointRoot_ = false;
         bool jointParents_ = true;
     };
 }

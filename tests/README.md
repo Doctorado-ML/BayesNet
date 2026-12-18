@@ -87,23 +87,23 @@ The oracle is trusted because it agrees with three things that do not depend on 
 | Properties of the algorithm | Probabilities that add up to 1; the order of the instances and of the features does not matter; with two features A2DE is its only SP2DE; the result does not depend on what the weights add up to | 1e-12 |
 | The A1DE and the A2DE of Weka | The folds of `tests/data/weka`, with `M_ESTIMATE` m = 1, sum of joints and frequency limit 1 (the default options of Weka, `-F 1 -M 1.0`). A1DE on the seven folds; A2DE on six (the 1,596 pairs of spambase take minutes with the maps of the oracle) | Same predictions, 1e-9 |
 
-And it is used on the library: `XSpode`, `XSp2de` and `XA2DE` of 1.5.1 with the `ORIGINAL` smoothing give, to 1e-9, what the oracle gives with `ADDITIVE` alpha = 1 (and the mean of posteriors, for `XA2DE`). `XA1DE` is not compared: in 1.5.1 it trains with weights 1, which no value of alpha reproduces.
+And it is used on the library: `XSpode`, `XSp2de` and `XA2DE` of 1.5.1 with the `ORIGINAL` smoothing give, to 1e-9, what the oracle gives with `ADDITIVE` alpha = 1 (and the mean of posteriors, for `XA2DE`). Since 2.0.0 (`[Oracle][Smoothing]`), with weights of any scale: the four engines (`XSpode`, `XSp2de`, `Xaode`, `Xaode2de`) agree with the oracle to 1e-9 with `ADDITIVE` and with `M_ESTIMATE`, whose root is the joint of the class and the superparents; they give the values computed by hand for the m-estimate (1e-12); and with `M_ESTIMATE` m = 1 `Xaode` gives what the A1DE of Weka gives and `XSpode` and `XSp2de` what Weka gives for a single superparent (1e-9). The library has no frequency limit yet, so the test instances with a value (or a pair of values, for `sp2de_root`) that does not appear in train are not compared with Weka. `XA1DE` trains with weights of 1 and is the AODE of the oracle; what it gave in 1.5.1 is alpha = 1/N.
 
 ## Reference data
 
 ### Folds and answers of Weka (`tests/data/weka`)
 
-One file per dataset: a discretized train and test, and the class distribution that the A1DE and the A2DE of Weka 3.9.3 (package AnDE 1.2.1, by N. Zaidi; default options) give for every test instance. The fold is fold 0 of `folding::StratifiedKFold(5, y, 271)` of the dataset of `tests/data`, discretized with mdlp on the whole dataset by `RawDatasets`. The data is stored, and not computed again by the tests, so that the reference does not depend on the discretization giving the same cut points on every platform. `tests/weka/generate.sh` writes the files (it needs Java, Weka and the AnDE package; it is not part of the suite) with `tests/weka/WekaAnDE.java`.
+One file per dataset: a discretized train and test, and the class distribution that the A1DE and the A2DE of Weka 3.9.3 (package AnDE 1.2.1, by N. Zaidi; default options) give for every test instance. Also what Weka gives for a single superparent without children, which is the root of the model alone: its A1DE on the first feature (`spode_root`) and its A2DE on the first two (`sp2de_root`). The fold is fold 0 of `folding::StratifiedKFold(5, y, 271)` of the dataset of `tests/data`, discretized with mdlp on the whole dataset by `RawDatasets`. The data is stored, and not computed again by the tests, so that the reference does not depend on the discretization giving the same cut points on every platform. `tests/weka/generate.sh` writes the files (it needs Java, Weka and the AnDE package; it is not part of the suite) with `tests/weka/WekaAnDE.java`.
 
 | File | Train / test | Features | Classes | SHA-256 |
 |---|---|---|---|---|
-| `weka/diabetes.json` | 614 / 154 | 8 | 2 | `8a5e5bbf082b4649cfede5e9e97c80103078ccccf462014b6fb118672b34f0fb` |
-| `weka/ecoli.json` | 268 / 68 | 7 | 8 | `394bf5c37de3227a97b95626d286580089879a972f8573c8926c747e7915982f` |
-| `weka/glass.json` | 172 / 42 | 9 | 6 | `e925b41d5b0497a106cad20b48484ec85bec611b76e95a44d7790400cbe78645` |
-| `weka/heart-statlog.json` | 216 / 54 | 13 | 2 | `c5ced979268641ff4d0afe20f4439e5f45c270ca80931f322800469904ae5064` |
-| `weka/iris.json` | 120 / 30 | 4 | 3 | `f24493b69cc797e70ab25819c91c385cfeb1305dee4e17434cb703437b5204d9` |
-| `weka/liver-disorders.json` | 276 / 69 | 6 | 2 | `17bbcb5db9de53b29c21ff1a941558672e760f9984ab864248f073f4b9902d8a` |
-| `weka/spambase.json` | 3680 / 921 | 57 | 2 | `be49b3012be144a0c805420d8545a4f0cb5feb7c5dfbe3b39a1fcd0d1764b95b` |
+| `weka/diabetes.json` | 614 / 154 | 8 | 2 | `2fe92b5f1edaea0d73d2e2334ba9e6282fe629289b4d6177a23ee5f3e659472b` |
+| `weka/ecoli.json` | 268 / 68 | 7 | 8 | `6821ef7e85ff59ec773f73147d5f8c7ae2b1454db7f6ebd6338a6371479bf254` |
+| `weka/glass.json` | 172 / 42 | 9 | 6 | `514c0687aa1d9cbfcf884237f43dd092aa7862a85a005c53d3d5cdbde3b4f223` |
+| `weka/heart-statlog.json` | 216 / 54 | 13 | 2 | `0e6c17c5304c3c8a564583f15c1ce615979b83cd125c5108e93eff4d6818e1a3` |
+| `weka/iris.json` | 120 / 30 | 4 | 3 | `9cb7d48e5d2a3ff2d6b1af918f6d6dee344285aceb42d5bf1c9512e5e7726c64` |
+| `weka/liver-disorders.json` | 276 / 69 | 6 | 2 | `5fda3aae662e1fae5b95f91a530d09cd82ee10f7d68f894ac88b0efbde67831b` |
+| `weka/spambase.json` | 3680 / 921 | 57 | 2 | `0a293959a6a78faa538ad5180479fce01f3daea1e002caa5f0266e0eeec3a667` |
 
 ### Measures of the BoostA2DE experiment audit (`tests/data/audit`)
 
