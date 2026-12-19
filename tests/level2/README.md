@@ -12,11 +12,14 @@ Heavy checks of the 2.0.0 development. They need the datasets and the results of
 | `compare.py` | Compares every fold with the second execution of the experiment. It ends with an error if any fold differs |
 | `run_aode.sh` | Runs `XA1DE` on the given datasets in three ways: `legacy` (`ADDITIVE` with alpha = 1 / N of the fold, no frequency limit: the 1.5.1), `norm` (alpha = 1, no limit) and `default` (alpha = 1, limit of 1) |
 | `compare_aode.py` | Compares `legacy` with series S1 of the second execution and `norm` with the AODE with normalized weights of the audit (`tests/data/audit/contrafactual-aode.json`), and counts the folds that the default limit changes |
-| `run_a2de.sh` | Runs series S2 (`XA2DE` with `aggregation: "posterior"` and `min_frequency: 0`, which is what 1.5.1 did, and `ADDITIVE` alpha = 1; `HYPER` gives other hyperparameters) on the given datasets, with fewer folds at once on the datasets whose model takes GiB, and leaves the peak of resident memory of every dataset. `compare.py` compares it with the second execution (gate of phase 3) |
-| `job_a2de.sh` | The same on the WareWulf cluster, as a Slurm job: it builds the library and `protocol` inside the job, in a clone of its own, and runs the 38 datasets of S2 |
+| `run_a2de.sh` | Runs `XA2DE` with `ADDITIVE` alpha = 1 on the given datasets, in the way that `VARIANT` says: `posterior` (the default: `aggregation: "posterior"` and `min_frequency: 0`, which is what 1.5.1 did, series S2), `webb` (sum of joints, no frequency limit) or `default` (sum of joints, limit of 1). `HYPER` gives other hyperparameters. It runs fewer folds at once on the datasets whose model takes GiB, and leaves the peak of resident memory of every dataset. `compare.py` compares `posterior` with the second execution (gate of phase 3) |
+| `job_a2de.sh` | The same on the WareWulf cluster, as a Slurm job: it builds the library and `protocol` inside the job, in a clone of its own, and runs the 38 datasets of S2. `VARIANT` reaches `run_a2de.sh` (`sbatch --export=ALL,VARIANT=webb ...`); every variant needs a clone of its own |
+| `compare_a2de.py` | Gate of phase 4. Compares `posterior` with series S2 of the second execution and `webb` with the A2DE of Webb of the audit (`tests/data/audit/contrafactual-a2de.json`), and counts the folds that the default limit changes. One folder of outputs per variant |
 | `job_sanitizers.sh` | `make test-asan` (or `make test-tsan` with `WHAT=tsan`) on the WareWulf cluster, as a Slurm job, in a clone of its own: `sbatch -o san_out/asan-%j.txt tests/level2/job_sanitizers.sh`. `OPT` is the `opt` of make. It asks for 100 GB because the compilation of the tests with sanitizers, 16 files at once, takes about 25 GB. Two jobs must not share a clone: they would write in the same build folder. With `WHAT=tsan` it passes `tsan-libomp.supp`, the suppressions for the OpenMP runtime of the libtorch of conda, which is not built for ThreadSanitizer |
 | `memory.cc` | Test M (step 3.5). Fits the A2DE engine (`Xa2de`) on synthetic data of a given shape and prints the memory it estimated before fitting against the growth of the resident memory of the process. Built as `build_Level2/memory` |
-| `weka_a1de.py` | Writes folds in ARFF, fits the A1DE of Weka on them (`tests/weka/WekaAnDE.java`) and compares it with `XA1DE` instance by instance. It needs Java, Weka and the AnDE package |
+| `weka_ande.py` | Writes folds in ARFF, fits the A1DE or the A2DE of Weka on them (`tests/weka/WekaAnDE.java`) and compares it with `XA1DE` or `XA2DE` (`MODEL`) instance by instance. It needs Java, Weka and the AnDE package |
+| `job_weka.sh` | `weka_ande.py` for `XA2DE` on the WareWulf cluster, on the 24 datasets on which the A2DE of Weka neither overflows nor runs out of memory. The compute nodes have no Java: the job takes a runtime, the jars and `WekaAnDE.class` from a folder (`WEKA_HOME`), as its header says |
+| `job_har.sh` | `XA2DE` on `har` (561 features, about 240 GiB), on `n013` or `n012` in exclusive: sum of joints with `ADDITIVE`, and the defaults with `M_ESTIMATE`, 25 folds each, one at a time, with the peak of resident memory |
 
 The load, the partition and the discretization are not written again: `Dataset.cpp` and `Discretization.cpp` of Platform are compiled into the program, with the same `folding` and `fimdlp` that the library uses. `src/common` of Platform is the same in the commit of the second execution (`948693d`, 1.1.8) and in its `main` of 2026-12-18 (`5527037`).
 
@@ -50,7 +53,7 @@ For `XA1DE` (gate of phase 2):
 ```bash
 OUT=level2_out THREADS=25 tests/level2/run_aode.sh qsar-biodeg kr-vs-kp
 tests/level2/compare_aode.py level2_out
-tests/level2/weka_a1de.py level2_out/weka.json "42,0;1024,4" qsar-biodeg kr-vs-kp
+tests/level2/weka_ande.py level2_out/weka.json "42,0;1024,4" qsar-biodeg kr-vs-kp
 ```
 
 For `XA2DE` (gate of phase 3), on the cluster. The compute nodes have no git, so the clone is made in the login node; the outputs are copied to where the results of the experiment are, and compared there:
@@ -62,6 +65,16 @@ mkdir -p level2_out && sbatch -o level2_out/slurm-%j.txt tests/level2/job_a2de.s
 # and, once finished, where the experiment is:
 rsync -a warewulf:bayesnet2-level2/BayesNet/level2_out/ level2_out/
 tests/level2/compare.py level2_out ~/Code/experiments/boosta2de/experiment
+```
+
+For the gate of phase 4, three clones, one per variant, the comparison with Weka and `har`:
+
+```bash
+for v in posterior webb default; do (cd ~/bayesnet2-level2/gate4-$v && sbatch --export=ALL,VARIANT=$v -o level2_out/slurm-%j.txt tests/level2/job_a2de.sh); done
+(cd ~/bayesnet2-level2/gate4-weka && sbatch -o level2_out/weka-%j.txt tests/level2/job_weka.sh)
+(cd ~/bayesnet2-level2/gate4-har && sbatch -o level2_out/har-%j.txt tests/level2/job_har.sh)
+# and, with the outputs of every clone copied to out/<variant>:
+tests/level2/compare_a2de.py out/posterior out/webb out/default
 ```
 
 The datasets with hundreds of features take several GB per fold: run them with fewer threads (`THREADS=5`) and give Weka memory (`XMX=50g`).

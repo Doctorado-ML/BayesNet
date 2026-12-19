@@ -17,9 +17,21 @@ cd "$(dirname "$0")/../.."
 DATASETS=${DATASETS:-$HOME/Code/experiments/boosta2de/experiment/datasets/}
 OUT=${OUT:-level2_out}
 THREADS=${THREADS:-8}
-# S2 was run with 1.5.1, which averaged the posteriors of the SP2DE and had
-# no frequency limit
-HYPER=${HYPER:-'{"aggregation": "posterior", "min_frequency": 0}'}
+# VARIANT says what XA2DE is run (gates of phases 3 and 4); HYPER, if given,
+# replaces its hyperparameters:
+#   posterior  the mean of the posteriors and no frequency limit: what XA2DE
+#              was in 1.5.1, series S2 of the second execution
+#   webb       the sum of joints and no frequency limit: the A2DE of Webb that
+#              the audit measured (tests/data/audit/contrafactual-a2de.json)
+#   default    the sum of joints and the default frequency limit of 1
+VARIANT=${VARIANT:-posterior}
+case "$VARIANT" in
+    posterior) variant_hyper='{"aggregation": "posterior", "min_frequency": 0}' ;;
+    webb) variant_hyper='{"min_frequency": 0}' ;;
+    default) variant_hyper='{}' ;;
+    *) echo "Unknown VARIANT: $VARIANT"; exit 1 ;;
+esac
+HYPER=${HYPER:-$variant_hyper}
 for dataset in "$@"; do
     case "$dataset" in
         madelon|usps) threads=1 ;;                                  # 25 and 22 GiB per fold

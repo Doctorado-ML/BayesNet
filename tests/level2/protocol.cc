@@ -80,12 +80,13 @@ int main(int argc, char** argv)
         // One fold, written for Weka
         const std::string prefix = argv[9];
         const int seed = std::stoi(argv[10]), nfold = std::stoi(argv[11]);
-        if (model != "XA1DE") throw std::invalid_argument("The dump for Weka is for XA1DE only");
+        if (model != "XA1DE" && model != "XA2DE") throw std::invalid_argument("The dump for Weka is for XA1DE and XA2DE only");
         folding::StratifiedKFold fold(5, y, seed);
         auto [train, test] = fold.getFold(nfold);
         auto [X_train, X_test, y_train, y_test] = dataset.getTrainTestTensors(train, test);
         auto states = dataset.getStates();
-        bayesnet::XA1DE clf;
+        auto model_ = create(model);
+        auto& clf = *model_;
         clf.setHyperparameters(hyperparameters);
         const double n = static_cast<double>(y_train.size(0));
         clf.fit(X_train, y_train, features, className, states,
