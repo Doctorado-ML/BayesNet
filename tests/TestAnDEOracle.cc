@@ -568,6 +568,7 @@ TEST_CASE("Oracle: the engines of 1.5.1 with the ORIGINAL smoothing", "[Oracle]"
     SECTION("XA2DE is the sum of the joints of every SP2DE")
     {
         bayesnet::XA2DE clf;
+        clf.setHyperparameters({ {"min_frequency", 0} });
         clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, smoothing);
         auto X_test = columns(fold.X_test, fold.cardinality.size());
         auto proba = clf.predict_proba(X_test);
@@ -580,7 +581,7 @@ TEST_CASE("Oracle: the engines of 1.5.1 with the ORIGINAL smoothing", "[Oracle]"
     SECTION("XA2DE with the posterior aggregation is the mean of the posteriors of every SP2DE")
     {
         bayesnet::XA2DE clf;
-        clf.setHyperparameters({ {"aggregation", "posterior"} });
+        clf.setHyperparameters({ {"aggregation", "posterior"}, {"min_frequency", 0} });
         clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, smoothing);
         auto X_test = columns(fold.X_test, fold.cardinality.size());
         auto proba = clf.predict_proba(X_test);
@@ -1674,10 +1675,11 @@ TEST_CASE("Xa2de with the sum of joints: by hand and border cases", "[Oracle][XA
 }
 TEST_CASE("Xa2de with the sum of joints: joints out of the range of a double", "[Oracle][XA2DE]")
 {
-    // The case of "Xa2de with many features...": the joint of every SP2DE is
+    // As "Xa2de with many features...", with 24 features so that the brute
+    // force reference takes seconds: the joint of every SP2DE is
     // far below the smallest double, and adding them up as they are would give
     // 0 to every class
-    const int n = 40, card = 12, classes = 3, m = 600;
+    const int n = 24, card = 12, classes = 3, m = 600;
     unsigned state = 2026;
     auto next = [&state]() {
         state = state * 1664525u + 1013904223u;
@@ -1701,6 +1703,174 @@ TEST_CASE("Xa2de with the sum of joints: joints out of the range of a double", "
         auto p = a2de.predict_proba(x);
         requireProbabilities(p);
         requireDistribution(p, oracle.posterior(x), WEKA);
+    }
+}
+
+// ---------------------------------------------------------------------
+// The frequency limit in A2DE: a SP2DE takes part in the prediction of an
+// instance only if the values the instance gives to its two superparents
+// appear together in at least that many training instances. With no pair
+// left the answer is that of AODE with the same limit and, with no
+// superparent left either, naive Bayes: what the A2DE of Weka does
+// ---------------------------------------------------------------------
+TEST_CASE("XA2DE is the A2DE of Weka", "[Oracle][XA2DE]")
+{
+    // With its default hyperparameters (sum of joints, min_frequency 1) and
+    // the m-estimate with m = 1, which are the default options of Weka
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders", "spambase");
+    auto fold = load_fold(dataset);
+    REQUIRE(fold.weka.at("a2de").at("options").get<std::string>() == "-F 1 -M 1.0");
+    auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+    bayesnet::XA2DE clf;
+    clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, bayesnet::Smoothing::mEstimate());
+    auto X_test = columns(fold.X_test, fold.cardinality.size());
+    auto proba = clf.predict_proba(X_test);
+    auto result = compare_with_weka(fold, "a2de", [&](size_t i) { return proba[i]; });
+    INFO("Dataset: " << dataset << " largest difference: " << result.maxDifference);
+    REQUIRE(result.differentPredictions == 0);
+    REQUIRE(result.maxDifference <= WEKA);
+}
+TEST_CASE("The frequency limit of A2DE: the oracle, the engine and XA2DE against Weka", "[Oracle][XA2DE]")
+{
+    // The A2DE of Weka with a limit of 30 instances, which leaves pairs out;
+    // of 150, which leaves some instances without pairs, and they are
+    // answered by AODE; and with a limit that nothing reaches, which is naive
+    // Bayes for every instance
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders", "spambase");
+    const std::string model = GENERATE("a2de_f30", "a2de_f150", "a2de_nb");
+    const long limit = model == "a2de_f30" ? 30 : model == "a2de_f150" ? 150 : 1000000;
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << model);
+    REQUIRE(fold.weka.at(model).at("options").get<std::string>() == "-F " + std::to_string(limit) + " -M 1.0");
+    auto check = [&](const Answers& proba) {
+        auto result = compare_with_weka(fold, model, [&](size_t i) { return proba[i]; });
+        INFO("largest difference: " << result.maxDifference);
+        REQUIRE(result.differentPredictions == 0);
+        REQUIRE(result.maxDifference <= WEKA);
+    };
+    SECTION("The oracle")
+    {
+        // Brute force: the 1596 SP2DE of spambase take minutes
+        if (dataset == "spambase") return;
+        AnDE oracle(2, Aggregation::JOINT, Estimate::M_ESTIMATE, 1.0, limit);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+        Answers proba;
+        std::vector<int> used(3, 0);
+        for (const auto& x : fold.X_test) {
+            proba.push_back(oracle.posterior(x));
+            used[oracle.orderUsed(x)]++;
+        }
+        check(proba);
+        if (model == "a2de_nb") REQUIRE(used[0] == static_cast<int>(fold.X_test.size()));
+        // With 150 the whole test of glass is left without pairs and is
+        // answered by AODE, and so are ten instances of diabetes, where the
+        // other 144 are answered by A2DE
+        if (model == "a2de_f150" && dataset == "glass") REQUIRE(used == std::vector<int>{ 0, 42, 0 });
+        if (model == "a2de_f150" && dataset == "diabetes") REQUIRE(used == std::vector<int>{ 0, 10, 144 });
+    }
+    SECTION("The engine")
+    {
+        auto a2de = fitted_webb(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, bayesnet::Smoothing::mEstimate());
+        a2de.setMinFrequency(limit);
+        Answers proba;
+        for (const auto& x : fold.X_test) proba.push_back(a2de.predict_proba(x));
+        check(proba);
+    }
+    SECTION("XA2DE")
+    {
+        auto data = library_data(fold.X_train, fold.y_train, fold.X_test, fold.cardinality, fold.numClasses);
+        bayesnet::XA2DE clf;
+        clf.setHyperparameters({ { "min_frequency", limit } });
+        clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, bayesnet::Smoothing::mEstimate());
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        check(clf.predict_proba(X_test));
+    }
+}
+TEST_CASE("Xa2de: the frequency limit", "[Oracle][XA2DE]")
+{
+    SECTION("No limit unless it is asked for, and it is kept across fits")
+    {
+        bayesnet::Xa2de a2de;
+        REQUIRE(a2de.getMinFrequency() == 0);
+        a2de.setMinFrequency(3);
+        REQUIRE(a2de.getMinFrequency() == 3);
+        REQUIRE_THROWS_AS(a2de.setMinFrequency(-1), std::invalid_argument);
+        REQUIRE(a2de.getMinFrequency() == 3);
+    }
+    SECTION("By hand: two features, the pair never seen")
+    {
+        // The dataset of 5 instances, M_ESTIMATE m = 1. x = (0, 3): x1 = 3
+        // never appears, so the pair (0, 3) has no instance and with a limit
+        // of 1 the only SP2DE is left out. AODE with the same limit: the SPODE
+        // of x1 is left out too (x1 = 3, 0 instances) and that of x0 stays
+        // (x0 = 0, 3 instances):
+        //   root   P(c, x0=0) = (2 + 1/4)/6          (1 + 1/4)/6
+        //   child  P(x1=3 | c, x0=0) = (0 + 1/4)/(2 + 1)     (0 + 1/4)/(1 + 1)
+        //   joint  (9/4)(1/4)/18 = 1/32             (5/4)(1/4)/12 = 5/192
+        //   posterior 6/11, 5/11
+        auto a2de = fitted_webb(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, bayesnet::Smoothing::mEstimate());
+        // Without limit, the SP2DE answers: both classes get the same joint
+        requireDistribution(a2de.predict_proba({ 0, 3 }), { 0.5, 0.5 }, HAND);
+        a2de.setMinFrequency(1);
+        requireDistribution(a2de.predict_proba({ 0, 3 }), { 6.0 / 11, 5.0 / 11 }, HAND);
+        // A pair that was seen: the SP2DE, as without limit
+        requireDistribution(a2de.predict_proba({ 0, 1 }), { 17.0 / 18, 1.0 / 18 }, HAND);
+        // The pair (0, 1) has 1 instance; x0 = 0 has 3 and x1 = 1 has 2. With a
+        // limit of 3 only the SPODE of x0 is left:
+        //   root   (2 + 1/4)/6                       (1 + 1/4)/6
+        //   child  P(x1=1 | c, x0=0) = (1 + 1/4)/(2 + 1)     (0 + 1/4)/(1 + 1)
+        //   joint  (9/4)(5/4)/18 = 5/32             (5/4)(1/4)/12 = 5/192
+        //   posterior 6/7, 1/7
+        a2de.setMinFrequency(3);
+        requireDistribution(a2de.predict_proba({ 0, 1 }), { 6.0 / 7, 1.0 / 7 }, HAND);
+        // With a limit of 4 no superparent is left: naive Bayes
+        //   P(c) = (3 + 1/2)/6    (2 + 1/2)/6
+        //   P(x0=0 | c) = (2 + 1/2)/(3 + 1)    (1 + 1/2)/(2 + 1)
+        //   P(x1=1 | c) = (2 + 1/4)/(3 + 1)    (0 + 1/4)/(2 + 1)
+        //   product  (7/12)(5/8)(9/16) = 105/512    (5/12)(1/2)(1/12) = 5/288
+        a2de.setMinFrequency(4);
+        const double nb0 = 105.0 / 512, nb1 = 5.0 / 288;
+        requireDistribution(a2de.predict_proba({ 0, 1 }), { nb0 / (nb0 + nb1), nb1 / (nb0 + nb1) }, HAND);
+        // And back to no limit
+        a2de.setMinFrequency(0);
+        requireDistribution(a2de.predict_proba({ 0, 1 }), { 17.0 / 18, 1.0 / 18 }, HAND);
+    }
+    SECTION("One feature: no pairs. With a limit, AODE; without it, the uniform distribution")
+    {
+        const std::vector<Instance> X = { {0}, {1}, {1}, {0}, {1} };
+        auto a2de = fitted_webb(X, HAND_Y, { 2 }, 2, bayesnet::Smoothing::mEstimate());
+        requireDistribution(a2de.predict_proba({ 1 }), { 0.5, 0.5 }, HAND);
+        a2de.setMinFrequency(1);
+        // The SPODE of x0 without children: P(c, x0=1) = (2 + 1/4)/6, (1 + 1/4)/6
+        requireDistribution(a2de.predict_proba({ 1 }), { 9.0 / 14, 5.0 / 14 }, HAND);
+    }
+}
+TEST_CASE("Xa2de with a frequency limit is the A2DE of the reference", "[Oracle][XA2DE]")
+{
+    // The reference is brute force: four light datasets
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "liver-disorders");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::mEstimate(3.0));
+    const long limit = GENERATE(1, 5, 30, 1000000);
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << smoothing.toString() << " limit " << limit);
+    auto a2de = fitted_webb(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    a2de.setMinFrequency(limit);
+    const auto estimate = smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE;
+    AnDE oracle(2, Aggregation::JOINT, estimate, smoothing.value(), limit);
+    oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+    // With the mean of the posteriors the pairs left out are the same ones.
+    // When none is left the answer is the AODE of Weka, a sum of joints
+    auto posterior = fitted_a2de(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    posterior.setMinFrequency(limit);
+    AnDE oraclePosterior(2, Aggregation::POSTERIOR, estimate, smoothing.value(), limit);
+    oraclePosterior.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+    for (const auto& x : fold.X_test) {
+        auto p = a2de.predict_proba(x);
+        requireProbabilities(p);
+        requireDistribution(p, oracle.posterior(x), WEKA);
+        auto q = posterior.predict_proba(x);
+        requireProbabilities(q);
+        requireDistribution(q, oracle.orderUsed(x) == 2 ? oraclePosterior.posterior(x) : oracle.posterior(x), WEKA);
     }
 }
 

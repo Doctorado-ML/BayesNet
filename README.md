@@ -159,6 +159,15 @@ A2DE of Webb et al. (2012) and of Weka; `"posterior"` averages their
 posteriors, which is what BayesNet 1.5.1 did. It can be changed in a fitted
 model.
 
+Accepts `min_frequency`, the frequency limit of Webb and of Weka (`-F`): a
+SP2DE takes part in the prediction of an instance only if the values the
+instance gives to its two superparents appear together in at least that many
+training instances. With no SP2DE left the answer is that of AODE with the same
+limit, and with no superparent left either, naive Bayes. Default `1`, as in
+Weka; `0` is no limit, as in BayesNet 1.5.1. It can be changed in a fitted
+model. `XA2DE` with its defaults and `Smoothing::mEstimate()` is the A2DE of
+Weka with its default options.
+
 Accepts `max_memory_gb`, the most memory that the fit may take, in gigabytes
 (1 GB = 2^30 bytes; default `0.0` = the physical memory of the machine). The
 memory needed is worked out before reserving anything: over the limit, `fit`

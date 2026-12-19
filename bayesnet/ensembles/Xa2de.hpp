@@ -34,12 +34,20 @@
 // or the mean of the posteriors of the pairs, as in BayesNet 1.5.1
 // (Aggregation::POSTERIOR). Nothing of the fit depends on it.
 //
+// With a frequency limit (setMinFrequency), a pair takes part in the
+// prediction of an instance only if the values the instance gives to its two
+// features appear together in at least that many training instances (Webb et
+// al. 2012; -F in Weka). With no pair left the answer is that of AODE with the
+// same limit, from the same counts, and with no superparent left either, naive
+// Bayes: what the A2DE of Weka does.
+//
 // Technique of the engine of the BoostA2DE experiment audit (tests/protocolo.cc).
 
 #ifndef XA2DE_ENGINE_H
 #define XA2DE_ENGINE_H
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -60,6 +68,18 @@ namespace bayesnet {
         // It can be changed at any moment, fitted or not
         void setAggregation(Aggregation aggregation) { aggregation_ = aggregation; }
         Aggregation aggregation() const { return aggregation_; }
+        // Frequency limit: a pair takes part in the prediction of an instance
+        // only if its two values appear together in at least this many
+        // training instances. 0, the default of the engine, is no limit. It is
+        // kept across fits and can be changed after one.
+        void setMinFrequency(long minFrequency)
+        {
+            if (minFrequency < 0) {
+                throw std::invalid_argument("Xa2de: the frequency limit must not be negative");
+            }
+            minFrequency_ = minFrequency;
+        }
+        long getMinFrequency() const { return minFrequency_; }
         // X holds one vector per feature. Every instance weighs the same.
         // joint_parents is kept for the number of edges it reports: the two
         // superparents are always modelled jointly, as in Xaode2de.
@@ -102,6 +122,7 @@ namespace bayesnet {
             }
             try {
                 counts_.fit(X, y, states_, statesClass_, threads);
+                countSingles(X, y);
                 buildTables();
             }
             catch (const std::bad_alloc&) {
@@ -112,13 +133,15 @@ namespace bayesnet {
             fitted_ = true;
         }
         // Memory that the fitted engine holds for those cardinalities, classes
-        // and instances: the counts, the offsets of their blocks and the tables
-        // of logarithms. It is bytes() once fitted, and nothing is reserved to
+        // and instances: the counts, the offsets of their blocks, the tables of
+        // logarithms and the counts of every feature with the class. It is bytes() once fitted, and nothing is reserved to
         // work it out.
         static size_t estimateBytes(const std::vector<int>& cardinality, int numClasses, long numInstances)
         {
+            const size_t values = std::accumulate(cardinality.begin(), cardinality.end(), size_t(0));
             return TripleCounts::estimateBytes(cardinality, numClasses, numInstances) + TripleCounts::estimateIndexBytes(static_cast<int>(cardinality.size()))
-                + (TripleCounts::estimatePairCells(cardinality, numClasses) + distinct(cardinality) * static_cast<size_t>(numInstances + 1)) * sizeof(double);
+                + (TripleCounts::estimatePairCells(cardinality, numClasses) + distinct(cardinality) * static_cast<size_t>(numInstances + 1)) * sizeof(double)
+                + values * static_cast<size_t>(numClasses) * sizeof(uint32_t) + cardinality.size() * sizeof(size_t);
         }
         // The most it takes while fitting: besides, the denominators of the
         // children, one table per cardinality, and a buffer of one cell per
@@ -144,6 +167,9 @@ namespace bayesnet {
         // smoothing, adds nothing. If none does, the answer is the uniform
         // distribution.
         //
+        // With a frequency limit, the pairs under it take no part, and with
+        // none left the answer is that of AODE (see aode).
+        //
         std::vector<double> predict_proba(const std::vector<int>& instance) const
         {
             if (!fitted_) {
@@ -151,13 +177,38 @@ namespace bayesnet {
             }
             checkInstanceRange(instance, states_, nFeatures_, features_, "Xa2de::predict_proba");
             const int C = statesClass_;
+            // The pairs that take part: with a frequency limit, those whose
+            // two values appear together in that many training instances
+            std::vector<char> valid;
+            if (minFrequency_ > 0) {
+                valid.assign(nPairs_, 0);
+                bool any = false;
+                for (int q = 1; q < nFeatures_; ++q) {
+                    for (int p = 0; p < q; ++p) {
+                        if (pairFrequency(p, q, instance[p], instance[q]) >= minFrequency_) {
+                            valid[TripleCounts::pairIndex(p, q)] = 1;
+                            any = true;
+                        }
+                    }
+                }
+                if (!any) {
+                    return aode(instance);
+                }
+            }
+            auto takesPart = [&](int pid) { return valid.empty() || valid[pid]; };
             std::vector<double> logs(static_cast<size_t>(nPairs_) * C);
             logJoints(instance, logs);
             std::vector<double> result(C, 0.0);
             if (aggregation_ == Aggregation::JOINT) {
-                const double maxLog = logs.empty() ? -std::numeric_limits<double>::infinity() : *std::max_element(logs.begin(), logs.end());
+                double maxLog = -std::numeric_limits<double>::infinity();
+                for (int pid = 0; pid < nPairs_; ++pid) {
+                    if (!takesPart(pid)) continue;
+                    const double* l = logs.data() + static_cast<size_t>(pid) * C;
+                    maxLog = std::max(maxLog, *std::max_element(l, l + C));
+                }
                 if (std::isfinite(maxLog)) {
                     for (int pid = 0; pid < nPairs_; ++pid) {
+                        if (!takesPart(pid)) continue;
                         const double* l = logs.data() + static_cast<size_t>(pid) * C;
                         for (int c = 0; c < C; ++c) result[c] += std::exp(l[c] - maxLog);
                     }
@@ -165,6 +216,7 @@ namespace bayesnet {
             } else {
                 std::vector<double> post(C);
                 for (int pid = 0; pid < nPairs_; ++pid) {
+                    if (!takesPart(pid)) continue;
                     const double* l = logs.data() + static_cast<size_t>(pid) * C;
                     const double maxLog = *std::max_element(l, l + C);
                     if (!std::isfinite(maxLog)) continue;
@@ -224,7 +276,7 @@ namespace bayesnet {
         {
             size_t tables = pairLogs_.size();
             for (const auto& table : numeratorLogs_) tables += table.size();
-            return counts_.bytes() + counts_.indexBytes() + tables * sizeof(double);
+            return counts_.bytes() + counts_.indexBytes() + tables * sizeof(double) + singles_.size() * sizeof(uint32_t) + singleOffset_.size() * sizeof(size_t);
         }
     private:
         // Number of different cardinalities
@@ -240,6 +292,129 @@ namespace bayesnet {
             counts_ = TripleCounts();
             std::vector<std::vector<double>>().swap(numeratorLogs_);
             std::vector<double>().swap(pairLogs_);
+            std::vector<uint32_t>().swap(singles_);
+            std::vector<size_t>().swap(singleOffset_);
+        }
+        // N(x_f, c) of every feature, which AODE and naive Bayes need and the
+        // counts of the pairs do not give when there is a single feature
+        void countSingles(const std::vector<std::vector<int>>& X, const std::vector<int>& y)
+        {
+            singleOffset_.assign(nFeatures_, 0);
+            size_t values = 0;
+            for (int f = 0; f < nFeatures_; ++f) {
+                singleOffset_[f] = values;
+                values += states_[f];
+            }
+            singles_.assign(values * statesClass_, 0);
+            for (int f = 0; f < nFeatures_; ++f) {
+                for (size_t i = 0; i < y.size(); ++i) {
+                    singles_[(singleOffset_[f] + X[f][i]) * statesClass_ + y[i]]++;
+                }
+            }
+        }
+        long single(int f, int value, int c) const { return singles_[(singleOffset_[f] + value) * statesClass_ + c]; }
+        // N(x_p, x_q, c), p < q
+        long pair(int p, int q, int xp, int xq, int c) const
+        {
+            const size_t index = counts_.pairOffset(p, q) + (static_cast<size_t>(xp) * states_[q] + xq) * statesClass_ + c;
+            return counts_.wide() ? counts_.pairs32()[index] : counts_.pairs16()[index];
+        }
+        // Training instances with x_p and x_q, p < q
+        long pairFrequency(int p, int q, int xp, int xq) const
+        {
+            long frequency = 0;
+            for (int c = 0; c < statesClass_; ++c) frequency += pair(p, q, xp, xq, c);
+            return frequency;
+        }
+        static double logRatio(double numerator, double denominator)
+        {
+            return denominator <= 0.0 || numerator <= 0.0 ? -std::numeric_limits<double>::infinity() : std::log(numerator / denominator);
+        }
+        static std::vector<double> normalized(const std::vector<double>& logs)
+        {
+            std::vector<double> result(logs.size(), 1.0 / logs.size());
+            const double top = *std::max_element(logs.begin(), logs.end());
+            if (!std::isfinite(top)) return result;
+            double sum = 0.0;
+            for (size_t c = 0; c < logs.size(); ++c) {
+                result[c] = std::exp(logs[c] - top);
+                sum += result[c];
+            }
+            for (auto& value : result) value /= sum;
+            return result;
+        }
+        // -------------------------------------------------------
+        // aode: the answer when the frequency limit leaves no pair
+        // -------------------------------------------------------
+        //
+        // The sum of the joints of the SPODE whose superparent value appears
+        // in at least minFrequency_ training instances, normalized:
+        //
+        //   P_p(c, x) = root(c, x_p) prod_{k != p} (N(x_p,x_k,c) + a_k) / (N(x_p,c) + a_k |X_k|)
+        //
+        // with the root of Xaode: the joint P(c, x_p) with the m-estimate and
+        // P(c) P(x_p | c) otherwise. With no superparent left, naive Bayes. It
+        // is computed from the counts, without tables: it answers few
+        // instances.
+        //
+        std::vector<double> aode(const std::vector<int>& x) const
+        {
+            const int C = statesClass_;
+            const double N = static_cast<double>(counts_.numInstances());
+            auto pseudocount = [&](long card) { return smoothing_.cell(static_cast<int>(card), N, N); };
+            std::vector<double> logPrior(C);
+            const double aClass = pseudocount(C);
+            for (int c = 0; c < C; ++c) {
+                logPrior[c] = N <= 0.0 ? -std::log(static_cast<double>(C)) : logRatio(counts_.classCount(c) + aClass, N + aClass * C);
+            }
+            std::vector<std::vector<double>> joints;
+            for (int p = 0; p < nFeatures_; ++p) {
+                long frequency = 0;
+                for (int c = 0; c < C; ++c) frequency += single(p, x[p], c);
+                if (frequency < minFrequency_) continue;
+                const long rootCard = jointRoot_ ? static_cast<long>(C) * states_[p] : states_[p];
+                const double aRoot = pseudocount(rootCard);
+                std::vector<double> joint(C);
+                for (int c = 0; c < C; ++c) {
+                    const double parent = static_cast<double>(single(p, x[p], c));
+                    joint[c] = jointRoot_ ? logRatio(parent + aRoot, N + aRoot * rootCard)
+                        : logPrior[c] + logRatio(parent + aRoot, counts_.classCount(c) + aRoot * rootCard);
+                    for (int k = 0; k < nFeatures_; ++k) {
+                        if (k == p) continue;
+                        const double a = pseudocount(states_[k]);
+                        const long together = p < k ? pair(p, k, x[p], x[k], c) : pair(k, p, x[k], x[p], c);
+                        joint[c] += logRatio(together + a, parent + a * states_[k]);
+                    }
+                }
+                joints.push_back(joint);
+            }
+            if (joints.empty()) {
+                return naiveBayes(x, logPrior);
+            }
+            double top = -std::numeric_limits<double>::infinity();
+            for (const auto& joint : joints) top = std::max(top, *std::max_element(joint.begin(), joint.end()));
+            std::vector<double> result(C, 1.0 / C);
+            if (!std::isfinite(top)) return result;
+            std::fill(result.begin(), result.end(), 0.0);
+            for (const auto& joint : joints) {
+                for (int c = 0; c < C; ++c) result[c] += std::exp(joint[c] - top);
+            }
+            const double total = std::accumulate(result.begin(), result.end(), 0.0);
+            for (auto& value : result) value /= total;
+            return result;
+        }
+        // P(c) prod_k P(x_k | c), a table per feature with either smoothing
+        std::vector<double> naiveBayes(const std::vector<int>& x, const std::vector<double>& logPrior) const
+        {
+            const double N = static_cast<double>(counts_.numInstances());
+            std::vector<double> logs(logPrior);
+            for (int k = 0; k < nFeatures_; ++k) {
+                const double a = smoothing_.cell(states_[k], N, N);
+                for (int c = 0; c < statesClass_; ++c) {
+                    logs[c] += logRatio(single(k, x[k], c) + a, counts_.classCount(c) + a * states_[k]);
+                }
+            }
+            return normalized(logs);
         }
         // Tables of logarithms, built once the counts are in.
         void buildTables()
@@ -380,6 +555,9 @@ namespace bayesnet {
         bool jointRoot_ = false;
         bool jointParents_ = true;
         Aggregation aggregation_ = Aggregation::JOINT;
+        long minFrequency_ = 0;
+        std::vector<uint32_t> singles_;      // N(x_f, c): [singleOffset_[f] + value] * classes + c
+        std::vector<size_t> singleOffset_;
     };
 }
 #endif // XA2DE_ENGINE_H

@@ -419,8 +419,8 @@ TEST_CASE("Golden regression with default hyperparameters", "[Golden]")
 }
 
 // XA2DE adds up joints since 2.0.0 (line R2 of the register of intended
-// numerical changes). With aggregation = "posterior" it has to give what 1.5.1
-// gave: the values of golden_XA2DE.json as they were before that change, kept
+// numerical changes), with the frequency limit of Weka. With aggregation =
+// "posterior" and min_frequency = 0 it has to give what 1.5.1 gave: the values of golden_XA2DE.json as they were before that change, kept
 // in v151_XA2DE.json. That file is not regenerated.
 TEST_CASE("Golden: XA2DE with the posterior aggregation gives the values of 1.5.1", "[Golden]")
 {
@@ -434,12 +434,12 @@ TEST_CASE("Golden: XA2DE with the posterior aggregation gives the values of 1.5.
         INFO("Dataset: " << dataset);
         auto raw = RawDatasets(dataset, true);
         auto clf = model.make();
-        clf->setHyperparameters({ {"aggregation", "posterior"} });
+        clf->setHyperparameters({ {"aggregation", "posterior"}, {"min_frequency", 0} });
         check(frozen.at("datasets"), dataset, capture(*clf, raw, "XA2DE posterior " + dataset));
     }
     auto raw = RawDatasets("glass", true);
     auto clf = model.make();
-    clf->setHyperparameters({ {"aggregation", "posterior"}, {"joint_parents", true} });
+    clf->setHyperparameters({ {"aggregation", "posterior"}, {"min_frequency", 0}, {"joint_parents", true} });
     check(frozen.at("variants"), "joint_parents", capture(*clf, raw, "XA2DE posterior glass joint_parents"));
 }
 

@@ -43,12 +43,19 @@ for fold in "$tmp"/*_train.arff; do
     # Bayes for every instance
     java -cp "$CP:$tmp" WekaAnDE a1de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_a1de_f30.json" 0 30
     java -cp "$CP:$tmp" WekaAnDE a1de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_a1de_nb.json" 0 1000000
+    # The same for the A2DE: with 30 some pairs are left out; with 150 some
+    # instances are left without pairs (every one of glass, ten of diabetes) and
+    # the answer is that of the A1DE with the same limit; with a limit that
+    # nothing reaches it is naive Bayes
+    java -cp "$CP:$tmp" WekaAnDE a2de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_a2de_f30.json" 0 30
+    java -cp "$CP:$tmp" WekaAnDE a2de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_a2de_f150.json" 0 150
+    java -cp "$CP:$tmp" WekaAnDE a2de "$tmp/${dataset}_train.arff" "$tmp/${dataset}_test.arff" "$tmp/${dataset}_a2de_nb.json" 0 1000000
     python3 - "$tmp" "$dataset" <<'PY'
 import json, sys
 tmp, dataset = sys.argv[1:]
 fold = json.load(open(f"{tmp}/{dataset}.json"))
 fold["weka"] = {"version": "Weka 3.9.3, package AnDE 1.2.1 (N. Zaidi)"}
-for model in ("a1de", "a2de", "spode_root", "sp2de_root", "a1de_f30", "a1de_nb"):
+for model in ("a1de", "a2de", "spode_root", "sp2de_root", "a1de_f30", "a1de_nb", "a2de_f30", "a2de_f150", "a2de_nb"):
     fold["weka"][model] = json.load(open(f"{tmp}/{dataset}_{model}.json"))
     assert len(fold["weka"][model]["proba"]) == len(fold["test"]["y"])
 with open(f"tests/data/weka/{dataset}.json", "w") as f:
