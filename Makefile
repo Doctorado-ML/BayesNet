@@ -182,11 +182,13 @@ test-asan: ## Build and run the tests with ASan and UBSan (opt="[Network]" to ru
 	@cd $(f_asan)/tests && ASAN_OPTIONS=$(asan_options) UBSAN_OPTIONS=print_stacktrace=1 ./TestBayesNet $(opt)
 	@echo ">>> Done";
 
+# tsan_options="halt_on_error=1 suppressions=<file>" adds a list of suppressions
+tsan_options ?= halt_on_error=1
 test-tsan: ## Build and run the tests with ThreadSanitizer (opt="[Counts]" to run only that category)
 	@echo ">>> Running BayesNet tests with ThreadSanitizer..."
 	@if [ ! -d $(f_tsan) ] ; then $(MAKE) tsan-setup ; fi
 	@cmake --build $(f_tsan) -t $(test_targets) --parallel $(JOBS)
-	@cd $(f_tsan)/tests && TSAN_OPTIONS=halt_on_error=1 ./TestBayesNet $(opt)
+	@cd $(f_tsan)/tests && TSAN_OPTIONS="$(tsan_options)" ./TestBayesNet $(opt)
 	@echo ">>> Done";
 
 golden: ## Regenerate the golden regression files (tests/data/golden). Only when a change of behaviour is intended!
