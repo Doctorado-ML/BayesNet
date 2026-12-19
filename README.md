@@ -152,6 +152,13 @@ make sample fname=tests/data/iris.arff model=AODE  # Use specific model
 #### - XA2DE
 
 A2DE on a single engine of integer counts, kept once per triple of features.
+
+Accepts `aggregation`, how the answers of the SP2DE become one: `"joint"`
+(default) adds up their joint probabilities and normalizes once, which is the
+A2DE of Webb et al. (2012) and of Weka; `"posterior"` averages their
+posteriors, which is what BayesNet 1.5.1 did. It can be changed in a fitted
+model.
+
 Accepts `max_memory_gb`, the most memory that the fit may take, in gigabytes
 (1 GB = 2^30 bytes; default `0.0` = the physical memory of the machine). The
 memory needed is worked out before reserving anything: over the limit, `fit`

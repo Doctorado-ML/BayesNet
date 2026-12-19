@@ -418,6 +418,31 @@ TEST_CASE("Golden regression with default hyperparameters", "[Golden]")
     }
 }
 
+// XA2DE adds up joints since 2.0.0 (line R2 of the register of intended
+// numerical changes). With aggregation = "posterior" it has to give what 1.5.1
+// gave: the values of golden_XA2DE.json as they were before that change, kept
+// in v151_XA2DE.json. That file is not regenerated.
+TEST_CASE("Golden: XA2DE with the posterior aggregation gives the values of 1.5.1", "[Golden]")
+{
+    if (generate_mode() || !selected("XA2DE")) {
+        SKIP("Nothing to generate: the values of 1.5.1 are fixed");
+    }
+    const auto frozen = load_json(golden_dir() + "v151_XA2DE.json");
+    REQUIRE_FALSE(frozen.is_null());
+    const auto& model = golden_models().at("XA2DE");
+    for (const auto& dataset : model.datasets) {
+        INFO("Dataset: " << dataset);
+        auto raw = RawDatasets(dataset, true);
+        auto clf = model.make();
+        clf->setHyperparameters({ {"aggregation", "posterior"} });
+        check(frozen.at("datasets"), dataset, capture(*clf, raw, "XA2DE posterior " + dataset));
+    }
+    auto raw = RawDatasets("glass", true);
+    auto clf = model.make();
+    clf->setHyperparameters({ {"aggregation", "posterior"}, {"joint_parents", true} });
+    check(frozen.at("variants"), "joint_parents", capture(*clf, raw, "XA2DE posterior glass joint_parents"));
+}
+
 TEST_CASE("Golden regression of the boosting hyperparameters", "[Golden]")
 {
     // The AODE family uses diabetes (8 features) and the A2DE family glass

@@ -11,9 +11,14 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include <algorithm>
+#include <cmath>
 #include "bayesnet/ensembles/XA2DE.h"
 #include "bayesnet/classifiers/XSP2DE.h"
 #include "TestUtils.h"
+
+// Score of XA2DE on the training data of glass with the sum of joints: 173
+// hits of 214. With the mean of the posteriors of 1.5.1 they are 177 (0.827103)
+const double SCORE_JOINT_GLASS = 0.808411;
 
 TEST_CASE("Fit and Score", "[XA2DE]")
 {
@@ -24,7 +29,12 @@ TEST_CASE("Fit and Score", "[XA2DE]")
     REQUIRE(clf.getNumberOfEdges() == 864);   // 36 pairs * (3*9-4+1) edges (joint superparents)
     REQUIRE(clf.getClassNumStates() == 6);
     REQUIRE(clf.getVersion() == "1.0.1");
-    REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(0.827103).epsilon(raw.epsilon));
+    REQUIRE(clf.score(raw.Xv, raw.yv) == Catch::Approx(SCORE_JOINT_GLASS).epsilon(raw.epsilon));
+    // The mean of the posteriors, as 1.5.1: its score
+    auto old = bayesnet::XA2DE();
+    old.setHyperparameters({ {"aggregation", "posterior"} });
+    old.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    REQUIRE(old.score(raw.Xv, raw.yv) == Catch::Approx(0.827103).epsilon(raw.epsilon));
 }
 
 // The flat engine's single-pair posterior must equal the trusted XSp2de exactly
@@ -54,8 +64,9 @@ TEST_CASE("Single pair equals XSp2de", "[XA2DE]")
     REQUIRE(mism == 0);
 }
 
-// A2DE is the average of the C(n,2) SP2DE submodel posteriors. Build that average
-// explicitly from XSp2de and require XA2DE to reproduce the predictions exactly.
+// With the posterior aggregation A2DE is the average of the C(n,2) SP2DE submodel
+// posteriors. Build that average explicitly from XSp2de and require XA2DE to
+// reproduce the predictions exactly.
 TEST_CASE("Matches averaged XSp2de over all pairs", "[XA2DE]")
 {
     auto raw = RawDatasets("iris", true);
@@ -63,6 +74,7 @@ TEST_CASE("Matches averaged XSp2de over all pairs", "[XA2DE]")
     int nSamples = static_cast<int>(raw.yv.size());
 
     auto clf = bayesnet::XA2DE();
+    clf.setHyperparameters({ {"aggregation", "posterior"} });
     clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
     auto xa2de_pred = clf.predict(raw.Xv);
 
@@ -190,4 +202,78 @@ TEST_CASE("XA2DE: the max_memory_gb hyperparameter", "[XA2DE]")
         REQUIRE_THROWS_AS(clf.setHyperparameters({ { "max_memory_gb", -1 } }), std::invalid_argument);
         REQUIRE_THROWS_AS(clf.setHyperparameters({ { "max_memory_gb", "a lot" } }), std::invalid_argument);
     }
+}
+
+// By default A2DE adds up the joints of its SP2DE and normalizes once (Webb).
+// XSp2de gives its posterior and not its joint, so the joint is rebuilt here
+// as that posterior times the total of the joint, which is known by hand.
+TEST_CASE("XA2DE with three features is the sum of the joints of its SP2DE", "[XA2DE]")
+{
+    // Five instances, the case computed by hand in TestAnDEOracle.cc
+    std::vector<std::vector<int>> X = { {0, 0, 1, 1, 0}, {0, 1, 1, 2, 2}, {0, 0, 0, 1, 1} };
+    std::vector<int> y = { 0, 0, 0, 1, 1 };
+    std::vector<std::string> features = { "x0", "x1", "x2" };
+    std::map<std::string, std::vector<int>> states = { {"x0", {0, 1}}, {"x1", {0, 1, 2, 3}}, {"x2", {0, 1}}, {"class", {0, 1}} };
+    auto clf = bayesnet::XA2DE();
+    clf.fit(X, y, features, "class", states, bayesnet::Smoothing::mEstimate());
+    std::vector<std::vector<int>> test = { {0}, {1}, {0} };
+    auto p = clf.predict_proba(test);
+    REQUIRE(p[0][0] == Catch::Approx(521.0 / 539).margin(1e-12));
+    REQUIRE(p[0][1] == Catch::Approx(18.0 / 539).margin(1e-12));
+    // The joints of the three SP2DE, computed by hand: 17/128 and 1/192,
+    // 85/576 and 1/192, 11/64 and 1/192. Each XSp2de gives its own, normalized
+    const std::vector<std::pair<double, double>> joints = { {17.0 / 128, 1.0 / 192}, {85.0 / 576, 1.0 / 192}, {11.0 / 64, 1.0 / 192} };
+    const std::vector<std::pair<int, int>> pairs = { {0, 1}, {0, 2}, {1, 2} };
+    double sum0 = 0, sum1 = 0;
+    for (size_t i = 0; i < pairs.size(); ++i) {
+        auto sp = bayesnet::XSp2de(pairs[i].first, pairs[i].second);
+        sp.fit(X, y, features, "class", states, bayesnet::Smoothing::mEstimate());
+        auto posterior = sp.predict_proba(std::vector<int>{ 0, 1, 0 });
+        const double total = joints[i].first + joints[i].second;
+        REQUIRE(posterior[0] == Catch::Approx(joints[i].first / total).margin(1e-12));
+        sum0 += posterior[0] * total;
+        sum1 += posterior[1] * total;
+    }
+    REQUIRE(p[0][0] == Catch::Approx(sum0 / (sum0 + sum1)).margin(1e-12));
+    REQUIRE(p[0][1] == Catch::Approx(sum1 / (sum0 + sum1)).margin(1e-12));
+}
+TEST_CASE("XA2DE: the aggregation hyperparameter", "[XA2DE]")
+{
+    auto raw = RawDatasets("glass", true);
+    auto joint = bayesnet::XA2DE();
+    joint.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    auto asked = bayesnet::XA2DE();
+    asked.setHyperparameters({ {"aggregation", "joint"} });
+    asked.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    auto posterior = bayesnet::XA2DE();
+    posterior.setHyperparameters({ {"aggregation", "posterior"} });
+    posterior.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    // "joint" is the default
+    REQUIRE(joint.predict_proba(raw.Xv) == asked.predict_proba(raw.Xv));
+    // and it is not the mean of the posteriors
+    REQUIRE(joint.predict_proba(raw.Xv) != posterior.predict_proba(raw.Xv));
+    // Both are distributions
+    for (const auto& row : joint.predict_proba(raw.Xv)) {
+        double total = 0;
+        for (double value : row) {
+            REQUIRE(std::isfinite(value));
+            REQUIRE(value >= 0.0);
+            total += value;
+        }
+        REQUIRE(total == Catch::Approx(1.0).margin(1e-12));
+    }
+    // It can change once fitted: nothing of the fit depends on it
+    joint.setHyperparameters({ {"aggregation", "posterior"} });
+    REQUIRE(joint.predict_proba(raw.Xv) == posterior.predict_proba(raw.Xv));
+    joint.setHyperparameters({ {"aggregation", "joint"} });
+    REQUIRE(joint.predict_proba(raw.Xv) == asked.predict_proba(raw.Xv));
+    // Through the interface of tensors too
+    REQUIRE(torch::equal(joint.predict(raw.Xt), asked.predict(raw.Xt)));
+    // Anything else is rejected, and so is a hyperparameter it does not have
+    auto clf = bayesnet::XA2DE();
+    REQUIRE_THROWS_AS(clf.setHyperparameters({ {"aggregation", "mean"} }), std::invalid_argument);
+    REQUIRE_THROWS_WITH(clf.setHyperparameters({ {"aggregation", "mean"} }), "Invalid aggregation value, valid values [joint, posterior]");
+    REQUIRE_THROWS_AS(clf.setHyperparameters({ {"aggregation", 1} }), std::invalid_argument);
+    REQUIRE_THROWS_AS(clf.setHyperparameters({ {"aggregation", nullptr} }), std::invalid_argument);
+    REQUIRE_THROWS_AS(clf.setHyperparameters({ {"agregation", "joint"} }), std::invalid_argument);
 }

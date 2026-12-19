@@ -11,7 +11,7 @@
 namespace bayesnet {
     XA2DE::XA2DE() : semaphore_{ CountingSemaphore::getInstance() }, Boost(false)
     {
-        validHyperparameters = { "joint_parents", "max_memory_gb" };
+        validHyperparameters = { "joint_parents", "max_memory_gb", "aggregation" };
     }
     void XA2DE::setHyperparameters(const nlohmann::json& hyperparameters_)
     {
@@ -27,6 +27,15 @@ namespace bayesnet {
             }
             max_memory_gb_ = value.get<double>();
             hyperparameters.erase("max_memory_gb");
+        }
+        if (hyperparameters.contains("aggregation")) {
+            const auto& value = hyperparameters["aggregation"];
+            if (!value.is_string() || (value != "joint" && value != "posterior")) {
+                throw std::invalid_argument("Invalid aggregation value, valid values [joint, posterior]");
+            }
+            // Nothing of the fit depends on it: it also reaches a fitted model
+            aode_.setAggregation(value == "joint" ? Xa2de::Aggregation::JOINT : Xa2de::Aggregation::POSTERIOR);
+            hyperparameters.erase("aggregation");
         }
         Classifier::setHyperparameters(hyperparameters);
     }

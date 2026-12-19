@@ -26,7 +26,13 @@
 // where Xaode2de adds up the cells of the child: the
 // same quantity with another rounding in the last bit.
 //
-// The answer is the mean of the posteriors of the pairs, as in BayesNet 1.5.1.
+// The answer is the sum of the joints of the pairs, normalized once, as in
+// Webb et al. (2012) and in Weka (Aggregation::JOINT, the default):
+//
+//   P(c | x) = sum_pq P_pq(c, x) / sum_c' sum_pq P_pq(c', x)
+//
+// or the mean of the posteriors of the pairs, as in BayesNet 1.5.1
+// (Aggregation::POSTERIOR). Nothing of the fit depends on it.
 //
 // Technique of the engine of the BoostA2DE experiment audit (tests/protocolo.cc).
 
@@ -48,6 +54,12 @@
 namespace bayesnet {
     class Xa2de {
     public:
+        // How the answers of the pairs become one: the sum of their joints
+        // (Webb) or the mean of their posteriors (BayesNet 1.5.1)
+        enum class Aggregation { JOINT, POSTERIOR };
+        // It can be changed at any moment, fitted or not
+        void setAggregation(Aggregation aggregation) { aggregation_ = aggregation; }
+        Aggregation aggregation() const { return aggregation_; }
         // X holds one vector per feature. Every instance weighs the same.
         // joint_parents is kept for the number of edges it reports: the two
         // superparents are always modelled jointly, as in Xaode2de.
@@ -119,12 +131,18 @@ namespace bayesnet {
                 + workers * static_cast<size_t>(numInstances) * sizeof(size_t);
         }
         // -------------------------------------------------------
-        // predict_proba: mean of the posteriors of the pairs
+        // predict_proba
         // -------------------------------------------------------
         //
+        // JOINT: the joints of the pairs are added up and normalized once. They
+        // are far below the smallest double with many features, so the largest
+        // logarithm is taken out before going back from logarithms.
+        //
+        // POSTERIOR: the mean of the posteriors of the pairs.
+        //
         // A pair for which every class gets 0, which only happens without
-        // smoothing, does not take part. If none does, the answer is the
-        // uniform distribution.
+        // smoothing, adds nothing. If none does, the answer is the uniform
+        // distribution.
         //
         std::vector<double> predict_proba(const std::vector<int>& instance) const
         {
@@ -135,18 +153,29 @@ namespace bayesnet {
             const int C = statesClass_;
             std::vector<double> logs(static_cast<size_t>(nPairs_) * C);
             logJoints(instance, logs);
-            std::vector<double> result(C, 0.0), post(C);
-            for (int pid = 0; pid < nPairs_; ++pid) {
-                const double* l = logs.data() + static_cast<size_t>(pid) * C;
-                const double maxLog = *std::max_element(l, l + C);
-                if (!std::isfinite(maxLog)) continue;
-                double sumExp = 0.0;
-                for (int c = 0; c < C; ++c) {
-                    post[c] = std::exp(l[c] - maxLog);
-                    sumExp += post[c];
+            std::vector<double> result(C, 0.0);
+            if (aggregation_ == Aggregation::JOINT) {
+                const double maxLog = logs.empty() ? -std::numeric_limits<double>::infinity() : *std::max_element(logs.begin(), logs.end());
+                if (std::isfinite(maxLog)) {
+                    for (int pid = 0; pid < nPairs_; ++pid) {
+                        const double* l = logs.data() + static_cast<size_t>(pid) * C;
+                        for (int c = 0; c < C; ++c) result[c] += std::exp(l[c] - maxLog);
+                    }
                 }
-                if (sumExp <= 0.0) continue;
-                for (int c = 0; c < C; ++c) result[c] += post[c] / sumExp;
+            } else {
+                std::vector<double> post(C);
+                for (int pid = 0; pid < nPairs_; ++pid) {
+                    const double* l = logs.data() + static_cast<size_t>(pid) * C;
+                    const double maxLog = *std::max_element(l, l + C);
+                    if (!std::isfinite(maxLog)) continue;
+                    double sumExp = 0.0;
+                    for (int c = 0; c < C; ++c) {
+                        post[c] = std::exp(l[c] - maxLog);
+                        sumExp += post[c];
+                    }
+                    if (sumExp <= 0.0) continue;
+                    for (int c = 0; c < C; ++c) result[c] += post[c] / sumExp;
+                }
             }
             const double total = std::accumulate(result.begin(), result.end(), 0.0);
             if (total > 0.0) {
@@ -350,6 +379,7 @@ namespace bayesnet {
         // The root tables are joints p(c, x_p, x_q) (m-estimate)
         bool jointRoot_ = false;
         bool jointParents_ = true;
+        Aggregation aggregation_ = Aggregation::JOINT;
     };
 }
 #endif // XA2DE_ENGINE_H
