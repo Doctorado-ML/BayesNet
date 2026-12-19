@@ -1,0 +1,126 @@
+== tests/level2/job_a2de.sh: trabajo 312480 de Slurm, WareWulf, nodo n008, 56 CPU, 115000 MB ==
+2026-12-19 12:27:45 node n008 job 312480 cpus 56; x86_64-conda-linux-gnu-c++ (conda-forge gcc 14.3.0-2) 14.3.0; commit 4b55bdd53a5e828dcd8adb028067f25cf9ca6119
+OK: build_Level2/protocol build_Level2/memory
+2026-12-19 12:29:33 start S2 cardiotocography (8 folds at once)
+2026-12-19 12:29:35 end S2 cardiotocography (8 folds at once) VmHWM: 8 kB
+2026-12-19 12:29:35 start S2 connect-4 (8 folds at once)
+2026-12-19 12:29:39 end S2 connect-4 (8 folds at once) VmHWM: 620248 kB
+2026-12-19 12:29:39 start S2 dota2 (8 folds at once)
+2026-12-19 12:33:29 end S2 dota2 (8 folds at once) VmHWM: 2227112 kB
+2026-12-19 12:33:29 start S2 first-order-theorem-proving (8 folds at once)
+2026-12-19 12:33:33 end S2 first-order-theorem-proving (8 folds at once) VmHWM: 835168 kB
+2026-12-19 12:33:33 start S2 gesture-phase (8 folds at once)
+2026-12-19 12:33:35 end S2 gesture-phase (8 folds at once) VmHWM: 1188 kB
+2026-12-19 12:33:35 start S2 hill-valley (8 folds at once)
+2026-12-19 12:33:39 end S2 hill-valley (8 folds at once) VmHWM: 1277548 kB
+2026-12-19 12:33:39 start S2 jannis (8 folds at once)
+2026-12-19 12:34:05 end S2 jannis (8 folds at once) VmHWM: 5025784 kB
+2026-12-19 12:34:05 start S2 jasmine (8 folds at once)
+2026-12-19 12:34:11 end S2 jasmine (8 folds at once) VmHWM: 404884 kB
+2026-12-19 12:34:11 start S2 kr-vs-kp (8 folds at once)
+2026-12-19 12:34:13 end S2 kr-vs-kp (8 folds at once) VmHWM: 500 kB
+2026-12-19 12:34:13 start S2 meta_stream_intervals (8 folds at once)
+2026-12-19 12:35:07 end S2 meta_stream_intervals (8 folds at once) VmHWM: 8086212 kB
+2026-12-19 12:35:07 start S2 miniboone (8 folds at once)
+2026-12-19 12:35:33 end S2 miniboone (8 folds at once) VmHWM: 2859264 kB
+2026-12-19 12:35:33 start S2 naticusdroid (8 folds at once)
+2026-12-19 12:35:37 end S2 naticusdroid (8 folds at once) VmHWM: 263460 kB
+2026-12-19 12:35:37 start S2 nomao (8 folds at once)
+2026-12-19 12:36:43 end S2 nomao (8 folds at once) VmHWM: 1421692 kB
+2026-12-19 12:36:43 start S2 optdigits (8 folds at once)
+2026-12-19 12:36:49 end S2 optdigits (8 folds at once) VmHWM: 1123608 kB
+2026-12-19 12:36:49 start S2 otto (8 folds at once)
+2026-12-19 12:38:40 end S2 otto (8 folds at once) VmHWM: 1452268 kB
+2026-12-19 12:38:40 start S2 phishing-websites (8 folds at once)
+2026-12-19 12:38:42 end S2 phishing-websites (8 folds at once) VmHWM: 8 kB
+2026-12-19 12:38:42 start S2 qsar-biodeg (8 folds at once)
+2026-12-19 12:38:44 end S2 qsar-biodeg (8 folds at once) VmHWM: 1172 kB
+2026-12-19 12:38:44 start S2 satimage (8 folds at once)
+2026-12-19 12:38:46 end S2 satimage (8 folds at once) VmHWM: 1188 kB
+2026-12-19 12:38:46 start S2 semeion (8 folds at once)
+2026-12-19 12:40:31 end S2 semeion (8 folds at once) VmHWM: 4052988 kB
+2026-12-19 12:40:31 start S2 spambase (8 folds at once)
+2026-12-19 12:40:33 end S2 spambase (8 folds at once) VmHWM: 8 kB
+2026-12-19 12:40:33 start S2 splice (8 folds at once)
+2026-12-19 12:40:35 end S2 splice (8 folds at once) VmHWM: 1180 kB
+2026-12-19 12:40:35 start S2 steel-plates-fault (8 folds at once)
+2026-12-19 12:40:37 end S2 steel-plates-fault (8 folds at once) VmHWM: 1012 kB
+2026-12-19 12:40:37 start S2 texture (8 folds at once)
+2026-12-19 12:40:39 end S2 texture (8 folds at once) VmHWM: 1128 kB
+2026-12-19 12:40:39 start S2 waveform-5000 (8 folds at once)
+2026-12-19 12:40:41 end S2 waveform-5000 (8 folds at once) VmHWM: 1052 kB
+2026-12-19 12:40:41 start S2 musk (8 folds at once)
+2026-12-19 12:41:23 end S2 musk (8 folds at once) VmHWM: 14631660 kB
+2026-12-19 12:41:23 start S2 bioresponse (8 folds at once)
+2026-12-19 12:47:20 end S2 bioresponse (8 folds at once) VmHWM: 16698600 kB
+2026-12-19 12:47:20 start S2 dna (8 folds at once)
+2026-12-19 12:47:34 end S2 dna (8 folds at once) VmHWM: 680900 kB
+2026-12-19 12:47:34 start S2 mfeat-karhunen (8 folds at once)
+2026-12-19 12:47:38 end S2 mfeat-karhunen (8 folds at once) VmHWM: 2462400 kB
+2026-12-19 12:47:38 start S2 gas-drift (4 folds at once)
+2026-12-19 12:48:50 end S2 gas-drift (4 folds at once) VmHWM: 12146836 kB
+2026-12-19 12:48:50 start S2 madeline (4 folds at once)
+2026-12-19 12:50:04 end S2 madeline (4 folds at once) VmHWM: 15493020 kB
+2026-12-19 12:50:04 start S2 scene (4 folds at once)
+2026-12-19 12:51:49 end S2 scene (4 folds at once) VmHWM: 23326552 kB
+2026-12-19 12:51:49 start S2 volkert (4 folds at once)
+2026-12-19 13:07:33 end S2 volkert (4 folds at once) VmHWM: 28432464 kB
+2026-12-19 13:07:33 start S2 philippine (2 folds at once)
+2026-12-19 13:11:26 end S2 philippine (2 folds at once) VmHWM: 19600396 kB
+2026-12-19 13:11:26 start S2 mfeat-factors (2 folds at once)
+2026-12-19 13:12:48 end S2 mfeat-factors (2 folds at once) VmHWM: 22605220 kB
+2026-12-19 13:12:48 start S2 cnae-9 (2 folds at once)
+2026-12-19 13:58:03 end S2 cnae-9 (2 folds at once) VmHWM: 29611264 kB
+2026-12-19 13:58:03 start S2 indian-pines (2 folds at once)
+2026-12-19 14:02:58 end S2 indian-pines (2 folds at once) VmHWM: 28604608 kB
+2026-12-19 14:02:58 start S2 usps (1 folds at once)
+2026-12-19 14:12:28 end S2 usps (1 folds at once) VmHWM: 23983804 kB
+2026-12-19 14:12:28 start S2 madelon (1 folds at once)
+2026-12-19 14:21:40 end S2 madelon (1 folds at once) VmHWM: 27288692 kB
+2026-12-19 14:21:40 done
+
+== tests/level2/compare.py: XA2DE, 38 datasets por 25 folds, frente a la serie S2 de la segunda ejecución ==
+series dataset                      model   hyperparameters      smoothing        folds=  max|dif|  seconds
+S2     bioresponse                  XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    355.5
+S2     cardiotocography             XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.3
+S2     cnae-9                       XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00   2714.7
+S2     connect-4                    XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      2.6
+S2     dna                          XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     13.3
+S2     dota2                        XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    226.7
+S2     first-order-theorem-proving  XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      1.9
+S2     gas-drift                    XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     70.9
+S2     gesture-phase                XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.7
+S2     hill-valley                  XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      1.8
+S2     indian-pines                 XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    294.3
+S2     jannis                       XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     23.4
+S2     jasmine                      XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      5.2
+S2     kr-vs-kp                     XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.2
+S2     madeline                     XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     72.6
+S2     madelon                      XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    549.4
+S2     meta_stream_intervals        XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     52.3
+S2     mfeat-factors                XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     79.9
+S2     mfeat-karhunen               XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      1.9
+S2     miniboone                    XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     23.2
+S2     musk                         XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     40.2
+S2     naticusdroid                 XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      1.8
+S2     nomao                        XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00     63.2
+S2     optdigits                    XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      3.7
+S2     otto                         XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    107.2
+S2     philippine                   XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    230.0
+S2     phishing-websites            XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.2
+S2     qsar-biodeg                  XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.1
+S2     satimage                     XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.6
+S2     scene                        XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    102.7
+S2     semeion                      XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    103.9
+S2     spambase                     XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.4
+S2     splice                       XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      1.0
+S2     steel-plates-fault           XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.2
+S2     texture                      XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      1.1
+S2     usps                         XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    567.2
+S2     volkert                      XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00    939.4
+S2     waveform-5000                XA2DE   {}                   ADDITIVE(1)      25/25   0.0e+00      0.5
+
+bayesnet 1.5.1: 950 of 950 folds identical to the second execution
+
+== sacct -j 312480 ==
+312480.batch COMPLETED Elapsed 01:53:56 MaxRSS 31701768K AllocCPUS 56 ReqMem 115000M NodeList n008

@@ -12,6 +12,8 @@ Heavy checks of the 2.0.0 development. They need the datasets and the results of
 | `compare.py` | Compares every fold with the second execution of the experiment. It ends with an error if any fold differs |
 | `run_aode.sh` | Runs `XA1DE` on the given datasets in three ways: `legacy` (`ADDITIVE` with alpha = 1 / N of the fold, no frequency limit: the 1.5.1), `norm` (alpha = 1, no limit) and `default` (alpha = 1, limit of 1) |
 | `compare_aode.py` | Compares `legacy` with series S1 of the second execution and `norm` with the AODE with normalized weights of the audit (`tests/data/audit/contrafactual-aode.json`), and counts the folds that the default limit changes |
+| `run_a2de.sh` | Runs series S2 (`XA2DE` without hyperparameters, `ADDITIVE` alpha = 1) on the given datasets, with fewer folds at once on the datasets whose model takes GiB, and leaves the peak of resident memory of every dataset. `compare.py` compares it with the second execution (gate of phase 3) |
+| `job_a2de.sh` | The same on the WareWulf cluster, as a Slurm job: it builds the library and `protocol` inside the job, in a clone of its own, and runs the 38 datasets of S2 |
 | `memory.cc` | Test M (step 3.5). Fits the A2DE engine (`Xa2de`) on synthetic data of a given shape and prints the memory it estimated before fitting against the growth of the resident memory of the process. Built as `build_Level2/memory` |
 | `weka_a1de.py` | Writes folds in ARFF, fits the A1DE of Weka on them (`tests/weka/WekaAnDE.java`) and compares it with `XA1DE` instance by instance. It needs Java, Weka and the AnDE package |
 
@@ -48,6 +50,17 @@ For `XA1DE` (gate of phase 2):
 OUT=level2_out THREADS=25 tests/level2/run_aode.sh qsar-biodeg kr-vs-kp
 tests/level2/compare_aode.py level2_out
 tests/level2/weka_a1de.py level2_out/weka.json "42,0;1024,4" qsar-biodeg kr-vs-kp
+```
+
+For `XA2DE` (gate of phase 3), on the cluster. The compute nodes have no git, so the clone is made in the login node; the outputs are copied to where the results of the experiment are, and compared there:
+
+```bash
+ssh warewulf
+git clone https://gitea.rmontanana.es/rmontanana/BayesNet ~/bayesnet2-level2/BayesNet && cd ~/bayesnet2-level2/BayesNet
+mkdir -p level2_out && sbatch -o level2_out/slurm-%j.txt tests/level2/job_a2de.sh
+# and, once finished, where the experiment is:
+rsync -a warewulf:bayesnet2-level2/BayesNet/level2_out/ level2_out/
+tests/level2/compare.py level2_out ~/Code/experiments/boosta2de/experiment
 ```
 
 The datasets with hundreds of features take several GB per fold: run them with fewer threads (`THREADS=5`) and give Weka memory (`XMX=50g`).
