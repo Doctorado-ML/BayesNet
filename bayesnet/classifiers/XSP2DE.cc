@@ -11,7 +11,7 @@
 #include <limits>
 #include <algorithm>
 #include <numeric>
-#include <functional>  // std::cref
+#include "bayesnet/utils/Parallel.h"
 #include <stdexcept>
 #include <type_traits>
 #include <iostream>
@@ -488,42 +488,15 @@ std::vector<std::vector<double>> XSp2de::predict_proba(std::vector<std::vector<i
 
   // same concurrency approach
   int chunk_size = std::min(150, int(test_size / semaphore_.getMaxCount()) + 1);
-  std::vector<std::thread> threads;
-
-  auto worker = [&](const std::vector<std::vector<int>> &samples, 
-                    int begin, 
-                    int chunk, 
-                    int sample_size, 
-                    std::vector<std::vector<double>> &predictions) {
-    std::string threadName =
-      "XSp2de-" + std::to_string(begin) + "-" + std::to_string(chunk);
-#if defined(__linux__)
-    pthread_setname_np(pthread_self(), threadName.c_str());
-#else
-    pthread_setname_np(threadName.c_str());
-#endif
-
+  parallelChunks(test_size, chunk_size, "XSp2de", [&](size_t begin, size_t end) {
     std::vector<int> instance(sample_size);
-    for (int sample = begin; sample < begin + chunk; ++sample) {
+    for (size_t sample = begin; sample < end; ++sample) {
       for (int feature = 0; feature < sample_size; ++feature) {
-        instance[feature] = samples[feature][sample];
+        instance[feature] = test_data[feature][sample];
       }
-      predictions[sample] = predict_proba(instance);
+      probabilities[sample] = predict_proba(instance);
     }
-    semaphore_.release();
-  };
-
-  for (int begin = 0; begin < test_size; begin += chunk_size) {
-    int chunk = std::min(chunk_size, test_size - begin);
-    semaphore_.acquire();
-    // std::cref: without it std::thread copies the whole test set into every
-    // chunk's argument tuple, i.e. O(m^2 * n) bytes over the m/150 chunks.
-    threads.emplace_back(worker, std::cref(test_data), begin, chunk, sample_size,
-                         std::ref(probabilities));
-  }
-  for (auto &th : threads) {
-    th.join();
-  }
+  });
   return probabilities;
 }
 

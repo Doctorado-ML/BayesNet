@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // ***************************************************************
 #include <algorithm>
-#include <functional>  // std::cref
+#include "bayesnet/utils/Parallel.h"
 #include <cmath>
 #include <limits>
 #include <numeric>
@@ -321,37 +321,15 @@ namespace bayesnet {
       test_size, std::vector<double>(statesClass_));
 
     int chunk_size = std::min(150, int(test_size / semaphore_.getMaxCount()) + 1);
-    std::vector<std::thread> threads;
-    auto worker = [&](const std::vector<std::vector<int>>& samples, int begin,
-      int chunk, int sample_size,
-      std::vector<std::vector<double>>& predictions) {
-        std::string threadName =
-          "(V)PWorker-" + std::to_string(begin) + "-" + std::to_string(chunk);
-#if defined(__linux__)
-        pthread_setname_np(pthread_self(), threadName.c_str());
-#else
-        pthread_setname_np(threadName.c_str());
-#endif
-
-        std::vector<int> instance(sample_size);
-        for (int sample = begin; sample < begin + chunk; ++sample) {
-          for (int feature = 0; feature < sample_size; ++feature) {
-            instance[feature] = samples[feature][sample];
-          }
-          predictions[sample] = predict_proba(instance);
+    parallelChunks(test_size, chunk_size, "(V)PWorker", [&](size_t begin, size_t end) {
+      std::vector<int> instance(sample_size);
+      for (size_t sample = begin; sample < end; ++sample) {
+        for (int feature = 0; feature < sample_size; ++feature) {
+          instance[feature] = test_data[feature][sample];
         }
-        semaphore_.release();
-      };
-    for (int begin = 0; begin < test_size; begin += chunk_size) {
-      int chunk = std::min(chunk_size, test_size - begin);
-      semaphore_.acquire();
-      // std::cref: without it std::thread copies the whole test set into every
-      // chunk's argument tuple, i.e. O(m^2 * n) bytes over the m/150 chunks.
-      threads.emplace_back(worker, std::cref(test_data), begin, chunk, sample_size, std::ref(probabilities));
-    }
-    for (auto& thread : threads) {
-      thread.join();
-    }
+        probabilities[sample] = predict_proba(instance);
+      }
+      });
     return probabilities;
   }
 
