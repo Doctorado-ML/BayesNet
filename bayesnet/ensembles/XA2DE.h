@@ -24,6 +24,14 @@ namespace bayesnet {
     //                  and normalized once, as in Webb et al. (2012) and Weka.
     //                  "posterior": the mean of their posteriors, as in 1.5.1.
     //                  It can be changed in a fitted model.
+    //   min_frequency  a SP2DE takes part in the prediction of an instance
+    //                  only if the values the instance gives to its two
+    //                  superparents appear together in at least that many
+    //                  training instances. With none left the answer is that
+    //                  of AODE with the same limit and, with no superparent
+    //                  left either, naive Bayes, as in Weka. 1 by default, as
+    //                  in Weka; 0 is no limit, as in 1.5.1. It can be changed
+    //                  in a fitted model.
     //   max_memory_gb  most memory that the fit may take; 0, the physical one.
     //   joint_parents  kept for the number of edges it reports.
     class XA2DE : public Boost {

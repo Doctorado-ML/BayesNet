@@ -11,7 +11,8 @@
 namespace bayesnet {
     XA2DE::XA2DE() : semaphore_{ CountingSemaphore::getInstance() }, Boost(false)
     {
-        validHyperparameters = { "joint_parents", "max_memory_gb", "aggregation" };
+        validHyperparameters = { "joint_parents", "max_memory_gb", "aggregation", "min_frequency" };
+        aode_.setMinFrequency(1);
     }
     void XA2DE::setHyperparameters(const nlohmann::json& hyperparameters_)
     {
@@ -36,6 +37,15 @@ namespace bayesnet {
             // Nothing of the fit depends on it: it also reaches a fitted model
             aode_.setAggregation(value == "joint" ? Xa2de::Aggregation::JOINT : Xa2de::Aggregation::POSTERIOR);
             hyperparameters.erase("aggregation");
+        }
+        if (hyperparameters.contains("min_frequency")) {
+            const auto& value = hyperparameters["min_frequency"];
+            if (!value.is_number_integer() || value.get<long>() < 0) {
+                throw std::invalid_argument("Invalid min_frequency: " + value.dump() + ". It must be an integer, 0 or greater");
+            }
+            // As the aggregation, it also reaches a fitted model
+            aode_.setMinFrequency(value.get<long>());
+            hyperparameters.erase("min_frequency");
         }
         Classifier::setHyperparameters(hyperparameters);
     }

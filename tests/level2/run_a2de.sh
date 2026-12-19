@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs series S2 of the BoostA2DE experiment (XA2DE as 1.5.1 had it: the mean
-# of the posteriors, aggregation = "posterior") with the library of this tree
+# of the posteriors and no frequency limit, aggregation = "posterior" and
+# min_frequency = 0) with the library of this tree
 # on the given datasets, with ADDITIVE alpha = 1, which is the ORIGINAL
 # smoothing of 1.5.1. HYPER gives other hyperparameters. tests/level2/compare.py then
 # compares every fold with the second execution (gate of phase 3).
@@ -16,8 +17,9 @@ cd "$(dirname "$0")/../.."
 DATASETS=${DATASETS:-$HOME/Code/experiments/boosta2de/experiment/datasets/}
 OUT=${OUT:-level2_out}
 THREADS=${THREADS:-8}
-# S2 was run with 1.5.1, which averaged the posteriors of the SP2DE
-HYPER=${HYPER:-'{"aggregation": "posterior"}'}
+# S2 was run with 1.5.1, which averaged the posteriors of the SP2DE and had
+# no frequency limit
+HYPER=${HYPER:-'{"aggregation": "posterior", "min_frequency": 0}'}
 for dataset in "$@"; do
     case "$dataset" in
         madelon|usps) threads=1 ;;                                  # 25 and 22 GiB per fold

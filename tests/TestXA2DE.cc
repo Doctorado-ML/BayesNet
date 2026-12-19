@@ -277,3 +277,55 @@ TEST_CASE("XA2DE: the aggregation hyperparameter", "[XA2DE]")
     REQUIRE_THROWS_AS(clf.setHyperparameters({ {"aggregation", nullptr} }), std::invalid_argument);
     REQUIRE_THROWS_AS(clf.setHyperparameters({ {"agregation", "joint"} }), std::invalid_argument);
 }
+
+TEST_CASE("XA2DE: the min_frequency hyperparameter", "[XA2DE]")
+{
+    // Three instances with x0 = 0 and two with x0 = 1; x1 = 3 is declared and
+    // never seen. With the default limit, 1, the pair (0, 3) is left out and
+    // the answer is that of AODE: 6/11 and 5/11 (by hand in TestAnDEOracle.cc)
+    std::vector<std::vector<int>> X = { {0, 0, 1, 1, 0}, {0, 1, 1, 2, 2} };
+    std::vector<int> y = { 0, 0, 0, 1, 1 };
+    std::vector<std::string> features = { "x0", "x1" };
+    std::map<std::string, std::vector<int>> states = { {"x0", {0, 1}}, {"x1", {0, 1, 2, 3}}, {"class", {0, 1}} };
+    std::vector<std::vector<int>> unseen = { {0}, {3} };
+    auto clf = bayesnet::XA2DE();
+    clf.fit(X, y, features, "class", states, bayesnet::Smoothing::mEstimate());
+    auto p = clf.predict_proba(unseen);
+    REQUIRE(p[0][0] == Catch::Approx(6.0 / 11).margin(1e-12));
+    REQUIRE(p[0][1] == Catch::Approx(5.0 / 11).margin(1e-12));
+    // 1 is the default
+    auto one = bayesnet::XA2DE();
+    one.setHyperparameters({ {"min_frequency", 1} });
+    one.fit(X, y, features, "class", states, bayesnet::Smoothing::mEstimate());
+    REQUIRE(one.predict_proba(unseen) == p);
+    // 0 is no limit: the SP2DE answers, and both classes get the same joint
+    auto none = bayesnet::XA2DE();
+    none.setHyperparameters({ {"min_frequency", 0} });
+    none.fit(X, y, features, "class", states, bayesnet::Smoothing::mEstimate());
+    auto q = none.predict_proba(unseen);
+    REQUIRE(q[0][0] == Catch::Approx(0.5).margin(1e-12));
+    // It can change once fitted
+    clf.setHyperparameters({ {"min_frequency", 0} });
+    REQUIRE(clf.predict_proba(unseen) == q);
+    clf.setHyperparameters({ {"min_frequency", 1} });
+    REQUIRE(clf.predict_proba(unseen) == p);
+    // A second fit keeps it
+    none.fit(X, y, features, "class", states, bayesnet::Smoothing::mEstimate());
+    REQUIRE(none.predict_proba(unseen) == q);
+    // On its own training data every pair has been seen: the limit of 1
+    // changes nothing
+    auto raw = RawDatasets("glass", true);
+    auto withLimit = bayesnet::XA2DE();
+    withLimit.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    auto without = bayesnet::XA2DE();
+    without.setHyperparameters({ {"min_frequency", 0} });
+    without.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    REQUIRE(withLimit.predict_proba(raw.Xv) == without.predict_proba(raw.Xv));
+    // What is not an integer, 0 or greater, is rejected
+    auto bad = bayesnet::XA2DE();
+    REQUIRE_THROWS_AS(bad.setHyperparameters({ {"min_frequency", -1} }), std::invalid_argument);
+    REQUIRE_THROWS_AS(bad.setHyperparameters({ {"min_frequency", 1.5} }), std::invalid_argument);
+    REQUIRE_THROWS_AS(bad.setHyperparameters({ {"min_frequency", "1"} }), std::invalid_argument);
+    REQUIRE_THROWS_AS(bad.setHyperparameters({ {"min_frequency", true} }), std::invalid_argument);
+    REQUIRE_THROWS_WITH(bad.setHyperparameters({ {"min_frequency", -1} }), "Invalid min_frequency: -1. It must be an integer, 0 or greater");
+}

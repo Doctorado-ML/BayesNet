@@ -23,9 +23,10 @@ for path in sorted(glob.glob(out + "/*/*.json")):
     e2 = cache.setdefault(row["json"], json.load(open(exp + "/results/" + row["json"])))
     assert e2["model"] == mine["model"], (e2["model"], mine["model"])
     entry = [x for x in e2["results"] if x["dataset"] == mine["dataset"]][0]
-    # XA2DE added up no joints in the second execution: it had no aggregation
-    # to choose, and what it did is now aggregation = "posterior"
-    asked = {k: v for k, v in mine["hyperparameters"].items() if (mine["model"], k, v) != ("XA2DE", "aggregation", "posterior")}
+    # XA2DE had no hyperparameters in the second execution: what it did is
+    # now aggregation = "posterior" and min_frequency = 0
+    as_e2 = [("XA2DE", "aggregation", "posterior"), ("XA2DE", "min_frequency", 0)]
+    asked = {k: v for k, v in mine["hyperparameters"].items() if (mine["model"], k, v) not in as_e2}
     assert entry["hyperparameters"] == asked, (entry["hyperparameters"], mine["hyperparameters"])
     expected, actual = entry["scores_test"], [f["acc"] for f in mine["folds"]]
     assert len(expected) == len(actual) == 25

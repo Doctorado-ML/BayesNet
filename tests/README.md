@@ -95,7 +95,7 @@ make golden    # GOLDEN_GENERATE=1 ./TestBayesNet "[Golden]"
 
 ### Values of 1.5.1 that are kept
 
-`tests/data/golden/v151_XA2DE.json` holds the values that `XA2DE` gave in 1.5.1, as `golden_XA2DE.json` had them before `XA2DE` began to add up joints (line R2 of the register). `XA2DE` with `aggregation: "posterior"` has to go on giving them. `make golden` does not write that file.
+`tests/data/golden/v151_XA2DE.json` holds the values that `XA2DE` gave in 1.5.1, as `golden_XA2DE.json` had them before `XA2DE` began to add up joints (line R2 of the register). `XA2DE` with `aggregation: "posterior"` and `min_frequency: 0` has to go on giving them. `make golden` does not write that file.
 
 ## Reference of the AnDE family (`[Oracle]`, `TestAnDEOracle.cc`)
 
@@ -117,7 +117,7 @@ The engine of `XA1DE` in logarithms (`[Oracle][XA1DE]`): the same answers as the
 
 ### Folds and answers of Weka (`tests/data/weka`)
 
-One file per dataset: a discretized train and test, and the class distribution that the A1DE and the A2DE of Weka 3.9.3 (package AnDE 1.2.1, by N. Zaidi; default options) give for every test instance. Also what Weka gives for a single superparent without children, which is the root of the model alone: its A1DE on the first feature (`spode_root`) and its A2DE on the first two (`sp2de_root`). And its A1DE with two other frequency limits: 30 instances (`a1de_f30`), which leaves some superparents out, and 1,000,000 (`a1de_nb`), which leaves none and is naive Bayes for every instance. The fold is fold 0 of `folding::StratifiedKFold(5, y, 271)` of the dataset of `tests/data`, discretized with mdlp on the whole dataset by `RawDatasets`. The data is stored, and not computed again by the tests, so that the reference does not depend on the discretization giving the same cut points on every platform. `tests/weka/generate.sh` writes the files (it needs Java, Weka and the AnDE package; it is not part of the suite) with `tests/weka/WekaAnDE.java`.
+One file per dataset: a discretized train and test, and the class distribution that the A1DE and the A2DE of Weka 3.9.3 (package AnDE 1.2.1, by N. Zaidi; default options) give for every test instance. Also what Weka gives for a single superparent without children, which is the root of the model alone: its A1DE on the first feature (`spode_root`) and its A2DE on the first two (`sp2de_root`). And its A1DE with two other frequency limits: 30 instances (`a1de_f30`), which leaves some superparents out, and 1,000,000 (`a1de_nb`), which leaves none and is naive Bayes for every instance. And its A2DE with three: 30 (`a2de_f30`), which leaves pairs out; 150 (`a2de_f150`), which leaves some instances without pairs (the whole test of glass, ten instances of diabetes), answered by its A1DE with the same limit; and 1,000,000 (`a2de_nb`), naive Bayes. The fold is fold 0 of `folding::StratifiedKFold(5, y, 271)` of the dataset of `tests/data`, discretized with mdlp on the whole dataset by `RawDatasets`. The data is stored, and not computed again by the tests, so that the reference does not depend on the discretization giving the same cut points on every platform. `tests/weka/generate.sh` writes the files (it needs Java, Weka and the AnDE package; it is not part of the suite) with `tests/weka/WekaAnDE.java`.
 
 | File | Train / test | Features | Classes | SHA-256 |
 |---|---|---|---|---|
