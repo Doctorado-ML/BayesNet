@@ -11,7 +11,7 @@
 namespace bayesnet {
     XA2DE::XA2DE() : semaphore_{ CountingSemaphore::getInstance() }, Boost(false)
     {
-        validHyperparameters = { "joint_parents" };
+        validHyperparameters = { "joint_parents", "max_memory_gb" };
     }
     void XA2DE::setHyperparameters(const nlohmann::json& hyperparameters_)
     {
@@ -19,6 +19,14 @@ namespace bayesnet {
         if (hyperparameters.contains("joint_parents")) {
             joint_parents_ = hyperparameters["joint_parents"];
             hyperparameters.erase("joint_parents");
+        }
+        if (hyperparameters.contains("max_memory_gb")) {
+            const auto& value = hyperparameters["max_memory_gb"];
+            if (!value.is_number() || value.get<double>() < 0.0) {
+                throw std::invalid_argument("Invalid max_memory_gb value, must be a number >= 0");
+            }
+            max_memory_gb_ = value.get<double>();
+            hyperparameters.erase("max_memory_gb");
         }
         Classifier::setHyperparameters(hyperparameters);
     }
@@ -28,7 +36,8 @@ namespace bayesnet {
         auto y = TensorUtils::to_vector<int>(dataset.index({ -1, "..." }));
         // Every instance weighs the same, whatever the weights received: the
         // engine counts instances
-        aode_.fit(X, y, features, className, states, smoothing, joint_parents_);
+        const size_t memoryLimit = max_memory_gb_ > 0.0 ? std::max<size_t>(1, static_cast<size_t>(max_memory_gb_ * static_cast<double>(size_t(1) << 30))) : 0;
+        aode_.fit(X, y, features, className, states, smoothing, joint_parents_, 0, memoryLimit);
     }
     //
     // Predict

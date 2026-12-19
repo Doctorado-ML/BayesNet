@@ -42,6 +42,7 @@
 #include <vector>
 #include <bayesnet/network/Smoothing.h>
 #include <bayesnet/utils/bayesnetUtils.h>
+#include <bayesnet/utils/Memory.h>
 #include "TripleCounts.hpp"
 
 namespace bayesnet {
@@ -52,9 +53,16 @@ namespace bayesnet {
         // superparents are always modelled jointly, as in Xaode2de.
         // threads is the number of threads that count; 0, as many as the
         // semaphore of the process allows.
+        // memoryLimit, in bytes, is the most that the fit may take; 0, the
+        // physical memory of the machine. What the fit needs is worked out
+        // before reserving anything (estimateFitBytes), and over the limit it
+        // throws std::runtime_error with both figures. The engine is then left
+        // without a model.
         void fit(const std::vector<std::vector<int>>& X, const std::vector<int>& y, const std::vector<std::string>& features, const std::string& className,
-            const std::map<std::string, std::vector<int>>& states, const bayesnet::Smoothing& smoothing, const bool joint_parents = true, const int threads = 0)
+            const std::map<std::string, std::vector<int>>& states, const bayesnet::Smoothing& smoothing, const bool joint_parents = true, const int threads = 0,
+            const size_t memoryLimit = 0)
         {
+            clear();
             jointParents_ = joint_parents;
             smoothing_ = smoothing;
             nFeatures_ = static_cast<int>(X.size());
@@ -67,9 +75,48 @@ namespace bayesnet {
             }
             statesClass_ = cardinality(states, className, y.empty() ? 0 : *std::max_element(y.begin(), y.end()));
             nPairs_ = nFeatures_ * (nFeatures_ - 1) / 2;
-            counts_.fit(X, y, states_, statesClass_, threads);
-            buildTables();
+            const long instances = static_cast<long>(y.size());
+            const size_t needed = estimateFitBytes(states_, statesClass_, instances, threads);
+            const size_t limit = memoryLimit > 0 ? memoryLimit : physicalMemory();
+            auto description = [&]() {
+                return "Xa2de: the model of " + std::to_string(nFeatures_) + " features, " + std::to_string(statesClass_) + " classes and "
+                    + std::to_string(instances) + " instances needs " + memoryText(needed) + " to be fitted";
+            };
+            if (limit > 0 && needed > limit) {
+                const std::string what = description() + " and the limit is " + memoryText(limit) + (memoryLimit > 0
+                    ? " (the memory limit given: max_memory_gb in XA2DE)" : " (the physical memory of this machine)");
+                clear();
+                throw std::runtime_error(what);
+            }
+            try {
+                counts_.fit(X, y, states_, statesClass_, threads);
+                buildTables();
+            }
+            catch (const std::bad_alloc&) {
+                const std::string what = description() + " and the system did not give it";
+                clear();
+                throw std::runtime_error(what);
+            }
             fitted_ = true;
+        }
+        // Memory that the fitted engine holds for those cardinalities, classes
+        // and instances: the counts, the offsets of their blocks and the tables
+        // of logarithms. It is bytes() once fitted, and nothing is reserved to
+        // work it out.
+        static size_t estimateBytes(const std::vector<int>& cardinality, int numClasses, long numInstances)
+        {
+            return TripleCounts::estimateBytes(cardinality, numClasses, numInstances) + TripleCounts::estimateIndexBytes(static_cast<int>(cardinality.size()))
+                + (TripleCounts::estimatePairCells(cardinality, numClasses) + distinct(cardinality) * static_cast<size_t>(numInstances + 1)) * sizeof(double);
+        }
+        // The most it takes while fitting: besides, the denominators of the
+        // children, one table per cardinality, and a buffer of one cell per
+        // instance for every thread that counts.
+        static size_t estimateFitBytes(const std::vector<int>& cardinality, int numClasses, long numInstances, int threads = 0)
+        {
+            const size_t wanted = threads > 0 ? static_cast<size_t>(threads) : CountingSemaphore::getInstance().getMaxCount();
+            const size_t workers = std::max<size_t>(1, std::min(wanted, TripleCounts::numPairsOf(static_cast<int>(cardinality.size()))));
+            return estimateBytes(cardinality, numClasses, numInstances) + distinct(cardinality) * static_cast<size_t>(numInstances + 1) * sizeof(double)
+                + workers * static_cast<size_t>(numInstances) * sizeof(size_t);
         }
         // -------------------------------------------------------
         // predict_proba: mean of the posteriors of the pairs
@@ -142,14 +189,29 @@ namespace bayesnet {
             }
             return cells;
         }
-        // Memory of the counts and of the tables of logarithms
+        // Memory of the counts, with the offsets of their blocks, and of the
+        // tables of logarithms
         size_t bytes() const
         {
             size_t tables = pairLogs_.size();
             for (const auto& table : numeratorLogs_) tables += table.size();
-            return counts_.bytes() + tables * sizeof(double);
+            return counts_.bytes() + counts_.indexBytes() + tables * sizeof(double);
         }
     private:
+        // Number of different cardinalities
+        static size_t distinct(std::vector<int> cardinality)
+        {
+            std::sort(cardinality.begin(), cardinality.end());
+            return static_cast<size_t>(std::unique(cardinality.begin(), cardinality.end()) - cardinality.begin());
+        }
+        // Without a model, and without its memory
+        void clear()
+        {
+            fitted_ = false;
+            counts_ = TripleCounts();
+            std::vector<std::vector<double>>().swap(numeratorLogs_);
+            std::vector<double>().swap(pairLogs_);
+        }
         // Tables of logarithms, built once the counts are in.
         void buildTables()
         {

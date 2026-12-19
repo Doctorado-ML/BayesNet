@@ -90,7 +90,7 @@ namespace bayesnet {
                 }
             }
             // Offsets of the block of every pair and of every triple
-            const size_t numPairs = pairIndex(0, n_ < 2 ? 1 : n_), numTriples = tripleIndex(0, 1, n_ < 3 ? 2 : n_);
+            const size_t numPairs = numPairsOf(n_), numTriples = numTriplesOf(n_);
             pairOffset_.assign(numPairs + 1, 0);
             for (int j = 1; j < n_; ++j) {
                 for (int i = 0; i < j; ++i) {
@@ -193,6 +193,27 @@ namespace bayesnet {
             }
             return cells * (numInstances > MAX_INSTANCES_16 ? sizeof(uint32_t) : sizeof(uint16_t));
         }
+        // Memory of the offsets of the blocks: one per pair and one per triple
+        size_t indexBytes() const
+        {
+            return (pairOffset_.size() + tripleOffset_.size()) * sizeof(size_t);
+        }
+        static size_t estimateIndexBytes(int numFeatures)
+        {
+            return (numPairsOf(numFeatures) + 1 + numTriplesOf(numFeatures) + 1) * sizeof(size_t);
+        }
+        // Cells of the table of pairs: one per pair of values and class
+        static size_t estimatePairCells(const std::vector<int>& cardinality, int numClasses)
+        {
+            size_t cells = 0;
+            const int n = static_cast<int>(cardinality.size());
+            for (int j = 1; j < n; ++j) {
+                for (int i = 0; i < j; ++i) cells += static_cast<size_t>(cardinality[i]) * cardinality[j] * numClasses;
+            }
+            return cells;
+        }
+        static size_t numPairsOf(int n) { return n < 2 ? 0 : static_cast<size_t>(n) * (n - 1) / 2; }
+        static size_t numTriplesOf(int n) { return n < 3 ? 0 : static_cast<size_t>(n) * (n - 1) * (n - 2) / 6; }
         // The tables themselves, for the engine that reads them cell by cell.
         // The block of the pair i < j starts at pairOffset(i, j), and the cell
         // of (vi, vj, c) is (vi * s_j + vj) * C + c inside it. The block of the
