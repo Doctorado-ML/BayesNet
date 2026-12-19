@@ -12,6 +12,7 @@ Heavy checks of the 2.0.0 development. They need the datasets and the results of
 | `compare.py` | Compares every fold with the second execution of the experiment. It ends with an error if any fold differs |
 | `run_aode.sh` | Runs `XA1DE` on the given datasets in three ways: `legacy` (`ADDITIVE` with alpha = 1 / N of the fold, no frequency limit: the 1.5.1), `norm` (alpha = 1, no limit) and `default` (alpha = 1, limit of 1) |
 | `compare_aode.py` | Compares `legacy` with series S1 of the second execution and `norm` with the AODE with normalized weights of the audit (`tests/data/audit/contrafactual-aode.json`), and counts the folds that the default limit changes |
+| `memory.cc` | Test M (step 3.5). Fits the A2DE engine (`Xa2de`) on synthetic data of a given shape and prints the memory it estimated before fitting against the growth of the resident memory of the process. Built as `build_Level2/memory` |
 | `weka_a1de.py` | Writes folds in ARFF, fits the A1DE of Weka on them (`tests/weka/WekaAnDE.java`) and compares it with `XA1DE` instance by instance. It needs Java, Weka and the AnDE package |
 
 The load, the partition and the discretization are not written again: `Dataset.cpp` and `Discretization.cpp` of Platform are compiled into the program, with the same `folding` and `fimdlp` that the library uses. `src/common` of Platform is the same in the commit of the second execution (`948693d`, 1.1.8) and in its `main` of 2026-12-18 (`5527037`).
@@ -52,3 +53,23 @@ tests/level2/weka_a1de.py level2_out/weka.json "42,0;1024,4" qsar-biodeg kr-vs-k
 The datasets with hundreds of features take several GB per fold: run them with fewer threads (`THREADS=5`) and give Weka memory (`XMX=50g`).
 
 `compare.py` reads `analysis/out_e2/datos.tsv` of the experiment to find the result file of every series and dataset, and `results/` for the 25 accuracies.
+
+For the memory of the A2DE engine (step 3.5; features, instances, values per feature, classes and threads):
+
+```bash
+build_Level2/memory 500 2080 7 2 12      # the size of madelon: 26.7 GiB
+```
+
+It prints what the engine estimates that it will hold (`Xa2de::estimateBytes`), what it holds (`bytes()`), and how much the resident memory grew once fitted; and the estimate of the fit (`estimateFitBytes`) against the growth of the peak. Measured on Linux x86-64 (GCC, 12 threads), 2026-12-19:
+
+| Features | Instances | Values | Classes | Estimate | Resident | Estimate / resident |
+|---|---|---|---|---|---|---|
+| 60 | 20,000 | 5 | 2 | 0.0172 GiB | 0.0180 GiB | 0.9568 |
+| 100 | 70,000 (32 bits) | 3 | 2 | 0.0353 GiB | 0.0368 GiB | 0.9599 |
+| 120 | 3,000 | 4 | 3 | 0.1058 GiB | 0.1066 GiB | 0.9927 |
+| 200 | 2,000 | 3 | 2 | 0.1454 GiB | 0.1462 GiB | 0.9944 |
+| 300 | 5,000 | 4 | 2 | 1.1091 GiB | 1.1100 GiB | 0.9992 |
+| 500 | 2,000 | 4 | 2 | 5.1297 GiB | 5.1306 GiB | 0.9998 |
+| 500 | 2,080 | 7 | 2 | 26.7299 GiB | 26.7308 GiB | 1.0000 |
+
+The difference is about 1 MiB whatever the size (the data of the program are made before the first measure), which is what weighs in the two smallest ones.

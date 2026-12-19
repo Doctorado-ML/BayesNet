@@ -149,6 +149,14 @@ make sample fname=tests/data/iris.arff model=AODE  # Use specific model
 
 #### - A2DE
 
+#### - XA2DE
+
+A2DE on a single engine of integer counts, kept once per triple of features.
+Accepts `max_memory_gb`, the most memory that the fit may take, in gigabytes
+(1 GB = 2^30 bytes; default `0.0` = the physical memory of the machine). The
+memory needed is worked out before reserving anything: over the limit, `fit`
+throws `std::runtime_error` with the memory needed and the limit.
+
 #### - [BoostAODE](docs/BoostAODE.md)
 
 #### - XBAODE

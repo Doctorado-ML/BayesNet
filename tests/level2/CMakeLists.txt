@@ -24,3 +24,8 @@ target_include_directories(protocol PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${
 target_compile_options(protocol PRIVATE -w)
 # The dependencies come with the library, which links them
 target_link_libraries(protocol PRIVATE bayesnet)
+
+# Test M (step 3.5): the memory estimate of the A2DE engine against the resident memory
+add_executable(memory memory.cc)
+target_include_directories(memory PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${CMAKE_BINARY_DIR}/configured_files/include)
+target_link_libraries(memory PRIVATE bayesnet)

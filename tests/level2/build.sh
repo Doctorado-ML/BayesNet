@@ -13,4 +13,4 @@ cmake -S tests/level2 -B build_Level2 -DCMAKE_TOOLCHAIN_FILE="$PWD/$TOOLCHAIN" -
     -DPLATFORM_SOURCE="$PLATFORM_SOURCE" > build_Level2.log 2>&1 || { tail -30 build_Level2.log; exit 1; }
 cmake --build build_Level2 --parallel "${JOBS:-$(nproc)}" >> build_Level2.log 2>&1 || { grep -E "error" -A6 build_Level2.log | head -60; exit 1; }
 rm build_Level2.log
-echo "OK: build_Level2/protocol"
+echo "OK: build_Level2/protocol build_Level2/memory"

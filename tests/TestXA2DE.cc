@@ -9,6 +9,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+#include <algorithm>
 #include "bayesnet/ensembles/XA2DE.h"
 #include "bayesnet/classifiers/XSP2DE.h"
 #include "TestUtils.h"
@@ -101,4 +103,91 @@ TEST_CASE("CESTNIK smoothing runs and differs from ORIGINAL", "[XA2DE]")
     REQUIRE(clf1.score(raw.Xv, raw.yv) > 0.5);
     REQUIRE(clf2.score(raw.Xv, raw.yv) > 0.5);
     REQUIRE(clf1.score(raw.Xv, raw.yv) != clf2.score(raw.Xv, raw.yv));
+}
+TEST_CASE("The memory of the engine is estimated before fitting", "[XA2DE]")
+{
+    // The estimate is what the engine holds once fitted, to the byte: counts,
+    // tables of logarithms and the offsets of the blocks
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes");
+    auto raw = RawDatasets(dataset, true);
+    std::vector<int> card;
+    for (const auto& feature : raw.features) card.push_back(static_cast<int>(raw.states.at(feature).size()));
+    bayesnet::Xa2de engine;
+    engine.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    const size_t held = bayesnet::Xa2de::estimateBytes(card, raw.classNumStates, raw.nSamples);
+    REQUIRE(held == engine.bytes());
+    // To fit takes something else for a while: more with more threads
+    const size_t one = bayesnet::Xa2de::estimateFitBytes(card, raw.classNumStates, raw.nSamples, 1);
+    const size_t twelve = bayesnet::Xa2de::estimateFitBytes(card, raw.classNumStates, raw.nSamples, 12);
+    REQUIRE(one > held);
+    const size_t pairs = card.size() * (card.size() - 1) / 2;
+    REQUIRE(twelve == one + (std::min<size_t>(12, pairs) - 1) * raw.nSamples * sizeof(size_t));
+    // 32 bits over 65,535 instances: the counts double, the rest grows with the instances
+    REQUIRE(bayesnet::Xa2de::estimateBytes(card, raw.classNumStates, 70000) > 2 * bayesnet::TripleCounts::estimateBytes(card, raw.classNumStates, 65535));
+}
+TEST_CASE("The memory of this machine is known", "[XA2DE]")
+{
+    // At least the 64 MiB that these tests need, and less than 1 PiB
+    REQUIRE(bayesnet::physicalMemory() > (size_t(64) << 20));
+    REQUIRE(bayesnet::physicalMemory() < (size_t(1) << 50));
+}
+TEST_CASE("The engine does not fit what does not fit in its memory limit", "[XA2DE]")
+{
+    auto raw = RawDatasets("glass", true);
+    std::vector<int> card;
+    for (const auto& feature : raw.features) card.push_back(static_cast<int>(raw.states.at(feature).size()));
+    const size_t needed = bayesnet::Xa2de::estimateFitBytes(card, raw.classNumStates, raw.nSamples, 4);
+    bayesnet::Xa2de engine;
+    // With exactly what it needs, it fits
+    REQUIRE_NOTHROW(engine.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing, true, 4, needed));
+    std::vector<int> instance;
+    for (const auto& column : raw.Xv) instance.push_back(column[0]);
+    REQUIRE_NOTHROW(engine.predict_proba(instance));
+    // With a byte less, it does not, and says why
+    REQUIRE_THROWS_AS(engine.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing, true, 4, needed - 1), std::runtime_error);
+    REQUIRE_THROWS_WITH(engine.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing, true, 4, needed - 1),
+        Catch::Matchers::ContainsSubstring("9 features") && Catch::Matchers::ContainsSubstring("214 instances") && Catch::Matchers::ContainsSubstring("MiB")
+        && Catch::Matchers::ContainsSubstring("limit"));
+    // And the engine is left without a model, not with the previous one
+    REQUIRE_THROWS_AS(engine.predict_proba(instance), std::logic_error);
+    REQUIRE(engine.bytes() == 0);
+    // A model that no machine holds: 2,000 features of 50 values. Nothing is reserved
+    std::vector<int> huge(2000, 50);
+    const double gib = static_cast<double>(bayesnet::Xa2de::estimateBytes(huge, 2, 1000)) / (size_t(1) << 30);
+    REQUIRE(gib > 100000.0);
+}
+TEST_CASE("XA2DE: the max_memory_gb hyperparameter", "[XA2DE]")
+{
+    auto raw = RawDatasets("glass", true);
+    auto clf = bayesnet::XA2DE();
+    clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    auto expected = clf.predict_proba(raw.Xv);
+    SECTION("A limit that is enough changes nothing")
+    {
+        auto limited = bayesnet::XA2DE();
+        limited.setHyperparameters({ { "max_memory_gb", 1.0 } });
+        limited.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+        REQUIRE(limited.predict_proba(raw.Xv) == expected);
+    }
+    SECTION("0 is the memory of the machine")
+    {
+        auto limited = bayesnet::XA2DE();
+        limited.setHyperparameters({ { "max_memory_gb", 0 } });
+        limited.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+        REQUIRE(limited.predict_proba(raw.Xv) == expected);
+    }
+    SECTION("A limit that is not enough is an error that says what is needed")
+    {
+        auto limited = bayesnet::XA2DE();
+        // 1e-6 GiB are 1,073 bytes
+        limited.setHyperparameters({ { "max_memory_gb", 1e-6 } });
+        REQUIRE_THROWS_AS(limited.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing), std::runtime_error);
+        REQUIRE_THROWS_WITH(limited.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing),
+            Catch::Matchers::ContainsSubstring("max_memory_gb"));
+    }
+    SECTION("Wrong values")
+    {
+        REQUIRE_THROWS_AS(clf.setHyperparameters({ { "max_memory_gb", -1 } }), std::invalid_argument);
+        REQUIRE_THROWS_AS(clf.setHyperparameters({ { "max_memory_gb", "a lot" } }), std::invalid_argument);
+    }
 }

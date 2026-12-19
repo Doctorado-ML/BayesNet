@@ -55,6 +55,10 @@ namespace bayesnet {
         bool debug = false;
         Xa2de aode_;
         bool joint_parents_ = true;
+        // Most memory that the fit of the engine may take, in gigabytes
+        // (1 GB = 2^30 bytes); 0, the physical memory of the machine. Over it,
+        // fit throws before reserving anything
+        double max_memory_gb_ = 0.0;
         const std::string CLASSIFIER_NOT_FITTED = "Classifier has not been fitted";
     private:
         std::string version = "1.0.1";
