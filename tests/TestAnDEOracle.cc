@@ -29,7 +29,7 @@
 #include "bayesnet/ensembles/XA1DE.h"
 #include "bayesnet/ensembles/XA2DE.h"
 #include "bayesnet/ensembles/Xaode.hpp"
-#include "bayesnet/ensembles/Xaode2de.hpp"
+#include "Xaode2de.hpp"
 #include "bayesnet/ensembles/Xa2de.hpp"
 
 using json = nlohmann::json;

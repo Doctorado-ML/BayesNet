@@ -3,6 +3,10 @@
 // SPDX-FileType: SOURCE
 // SPDX-License-Identifier: MIT
 // ***************************************************************
+// The A2DE engine of BayesNet 1.5.1, with tables of doubles. It left the
+// library in 2.0.0, where XA2DE runs on Xa2de (integer counts); it is kept
+// here as the reference of 1.5.1 for the tests.
+//
 // Optimized A2DE engine: flat count tables for ALL C(n,2) pair-superparents,
 // built in a single pass over the data. Each pair (p,q) defines an SP2DE
 // submodel with JOINT superparents P(x_p, x_q | c) (classic A2DE) and children

@@ -21,8 +21,9 @@
 //
 // The counts are numbers of instances, so the pseudocounts are the ones the
 // smoothing states: with weights of 1 / N, as XA2DE has always fitted, it is
-// what Xaode2de computes with sums of weights. The denominator of a child is
-// the count of the pair, where Xaode2de adds up the cells of the child: the
+// what Xaode2de, the engine of 1.5.1 (now tests/Xaode2de.hpp), computes with
+// sums of weights. The denominator of a child is the count of the pair,
+// where Xaode2de adds up the cells of the child: the
 // same quantity with another rounding in the last bit.
 //
 // The answer is the mean of the posteriors of the pairs, as in BayesNet 1.5.1.

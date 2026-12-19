@@ -49,10 +49,11 @@ namespace bayesnet {
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
     protected:
         void buildModel(const torch::Tensor& weights) override {};
+        // Every instance weighs the same: the weights that fit receives are
+        // not used, as in 1.5.1. The engine counts instances
         void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
         bool debug = false;
         Xa2de aode_;
-        torch::Tensor weights_;
         bool joint_parents_ = true;
         const std::string CLASSIFIER_NOT_FITTED = "Classifier has not been fitted";
     private:
