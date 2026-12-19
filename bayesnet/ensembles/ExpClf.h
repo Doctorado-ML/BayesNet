@@ -25,6 +25,11 @@ namespace bayesnet {
         torch::Tensor predict(torch::Tensor& X) override;
         torch::Tensor predict_proba(torch::Tensor& X) override;
         std::vector<int> predict_spode(std::vector<std::vector<int>>& test_data, int parent);
+        // The virtual of the base, which takes the data without const. The
+        // other one, with const, is an overload of this class: without this
+        // override it hid the one of the base, and through a pointer to
+        // BaseClassifier the answer was that of Ensemble (BayesNet#73)
+        std::vector<std::vector<double>> predict_proba(std::vector<std::vector<int>>& X) override;
         std::vector<std::vector<double>> predict_proba(const std::vector<std::vector<int>>& X);
         float score(std::vector<std::vector<int>>& X, std::vector<int>& y) override;
         float score(torch::Tensor& X, torch::Tensor& y) override;
