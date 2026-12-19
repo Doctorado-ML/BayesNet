@@ -72,6 +72,7 @@ make conan-clean
 - Network, Node, MST, Modules, Threads, XA1DE, XA2DE
 - Smoothing: the smoothing object passed to `fit` (`bayesnet::Smoothing`)
 - Refit: a model fitted again answers as a new one
+- Seed: the seed of `order: "rand"` in the boosting ensembles, mandatory and combined with the fingerprint of the training data
 - Fingerprint: the fingerprint of a training set, the same on every platform (`bayesnet/utils/Fingerprint.h`)
 - Counts: the integer counts of the A2DE engine, one table per triple of features (`TripleCounts`)
 - Golden: regression net against the values of 1.5.1 (`tests/data/golden`, see `tests/README.md`). Regenerate with `make golden` only when a change of behaviour is intended, in a commit of its own

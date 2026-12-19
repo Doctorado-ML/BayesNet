@@ -6,6 +6,7 @@
 
 #ifndef BOOST_H
 #define BOOST_H
+#include <random>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -65,6 +66,15 @@ namespace bayesnet {
         int maxTolerance = 3;
         bool weightless = false; // if true, don't use weights for samples or SPODEs, don't use weights at all
         std::string order_algorithm = Orders.DESC; // order to process the KBest features asc, desc, rand
+        // Seed of order = "rand": mandatory with it and rejected with any
+        // other order. The order is shuffled with randomOrderSeed_, which
+        // buildModel works out from the seed and the fingerprint of the data
+        // that fit receives, so that every training set has its own permutation
+        bool seedGiven = false;
+        uint64_t seed = 0;
+        uint32_t randomOrderSeed_ = 0;
+        // The generator the features or the pairs are shuffled with
+        std::mt19937 orderGenerator() const { return std::mt19937{ randomOrderSeed_ }; }
         bool convergence = true; //if true, stop when the model does not improve
         bool convergence_best = false; // wether to keep the best accuracy to the moment or the last accuracy as prior accuracy
         bool selectFeatures = false; // if true, use feature selection

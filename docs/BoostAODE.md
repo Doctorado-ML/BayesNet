@@ -7,7 +7,9 @@ The hyperparameters defined in the algorithm are:
 - ***bisection*** (*boolean*): If set to true allows the algorithm to add *k* models at once (as specified in the algorithm) to the ensemble. Default value: *true*.
 - ***bisection_best*** (*boolean*): If set to *true*, the algorithm will take as *priorAccuracy* the best accuracy computed. If set to *false⁺ it will take the last accuracy as *priorAccuracy*. Default value: *false*.
 
-- ***order*** (*{"asc", "desc", "rand"}*): Sets the order (ascending/descending/random) in which dataset variables will be processed to choose the parents of the *SPODEs*. Default value: *"desc"*.
+- ***order*** (*{"asc", "desc", "rand"}*): Sets the order (ascending/descending/random) in which dataset variables will be processed to choose the parents of the *SPODEs*. Default value: *"desc"*. *"rand"* needs ***seed***.
+
+- ***seed*** (*integer, 0 or greater*): Seed of the random order. **Mandatory with *order: "rand"* and rejected with any other order**, where it would have no effect. The order is not shuffled with this number alone but with its combination with a fingerprint of the training data that `fit` receives, so the same seed gives a different permutation on every training set (every fold of a cross validation) and always the same one on the same data. The note *"Random order: seed …, fingerprint of the training data …, shuffled with …"* (`getNotes`) gives the three numbers. No default value.
 
 - ***block_update*** (*boolean*): Sets whether the algorithm will update the weights of the models in blocks. If set to false, the algorithm will update the weights of the models one by one. Default value: *false*.
 
