@@ -49,8 +49,10 @@ namespace bayesnet {
         // X holds one vector per feature. Every instance weighs the same.
         // joint_parents is kept for the number of edges it reports: the two
         // superparents are always modelled jointly, as in Xaode2de.
+        // threads is the number of threads that count; 0, as many as the
+        // semaphore of the process allows.
         void fit(const std::vector<std::vector<int>>& X, const std::vector<int>& y, const std::vector<std::string>& features, const std::string& className,
-            const std::map<std::string, std::vector<int>>& states, const bayesnet::Smoothing& smoothing, const bool joint_parents = true)
+            const std::map<std::string, std::vector<int>>& states, const bayesnet::Smoothing& smoothing, const bool joint_parents = true, const int threads = 0)
         {
             jointParents_ = joint_parents;
             smoothing_ = smoothing;
@@ -64,7 +66,7 @@ namespace bayesnet {
             }
             statesClass_ = cardinality(states, className, y.empty() ? 0 : *std::max_element(y.begin(), y.end()));
             nPairs_ = nFeatures_ * (nFeatures_ - 1) / 2;
-            counts_.fit(X, y, states_, statesClass_);
+            counts_.fit(X, y, states_, statesClass_, threads);
             buildTables();
             fitted_ = true;
         }

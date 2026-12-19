@@ -19,17 +19,26 @@
 // The pairs N(x_i, x_j, c), i < j, are kept too: they are the denominators of
 // the children and the root of every SP2DE.
 //
+// The counting is shared out among threads by pairs of features: the task of
+// the pair j < k fills its block of pairs and the blocks of the triples
+// (i, j, k), i < j, and no other task writes there. The counts are integers,
+// so they are the same with any number of threads.
+//
 // Technique of the engine of the BoostA2DE experiment audit (tests/protocolo.cc).
 
 #ifndef TRIPLECOUNTS_H
 #define TRIPLECOUNTS_H
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
+#include "bayesnet/utils/CountingSemaphore.h"
 
 namespace bayesnet {
     class TripleCounts {
@@ -40,8 +49,14 @@ namespace bayesnet {
         // X holds one vector per feature, with the value of every instance.
         // cardinality[f] is the number of values of feature f, and the values
         // go from 0 to cardinality[f] - 1; the classes, from 0 to numClasses - 1.
-        void fit(const std::vector<std::vector<int>>& X, const std::vector<int>& y, const std::vector<int>& cardinality, int numClasses)
+        // threads is the number of threads that count; 0, as many as the
+        // semaphore of the process allows (BAYESNET_MAX_THREADS). They take
+        // their turn in that semaphore whatever their number.
+        void fit(const std::vector<std::vector<int>>& X, const std::vector<int>& y, const std::vector<int>& cardinality, int numClasses, int threads = 0)
         {
+            if (threads < 0) {
+                throw std::invalid_argument("TripleCounts: the number of threads cannot be negative");
+            }
             if (X.size() != cardinality.size()) {
                 throw std::invalid_argument("TripleCounts: " + std::to_string(X.size()) + " features and " + std::to_string(cardinality.size()) + " cardinalities");
             }
@@ -102,11 +117,11 @@ namespace bayesnet {
             if (wide_) {
                 pairs32_.assign(pairOffset_.back(), 0);
                 triples32_.assign(tripleOffset_.back(), 0);
-                count(X, y, pairs32_, triples32_);
+                count(X, y, pairs32_, triples32_, threads);
             } else {
                 pairs16_.assign(pairOffset_.back(), 0);
                 triples16_.assign(tripleOffset_.back(), 0);
-                count(X, y, pairs16_, triples16_);
+                count(X, y, pairs16_, triples16_, threads);
             }
         }
         // Instances of class c
@@ -201,27 +216,70 @@ namespace bayesnet {
         }
     private:
         template <typename T>
-        void count(const std::vector<std::vector<int>>& X, const std::vector<int>& y, std::vector<T>& pairs, std::vector<T>& triples) const
+        void count(const std::vector<std::vector<int>>& X, const std::vector<int>& y, std::vector<T>& pairs, std::vector<T>& triples, int threads) const
         {
-            // For every pair j < k, the cell of every instance in its block,
-            // which is also the cell inside every slice x_i of the triples
-            // (i, j, k)
-            std::vector<size_t> cell(m_);
+            // The tasks: one per pair j < k
+            std::vector<std::pair<int, int>> tasks;
             for (int k = 1; k < n_; ++k) {
-                for (int j = 0; j < k; ++j) {
-                    T* pairBlock = pairs.data() + pairOffset_[pairIndex(j, k)];
-                    for (long t = 0; t < m_; ++t) {
-                        cell[t] = (static_cast<size_t>(X[j][t]) * s_[k] + X[k][t]) * C_ + y[t];
-                        pairBlock[cell[t]]++;
+                for (int j = 0; j < k; ++j) tasks.emplace_back(j, k);
+            }
+            auto& semaphore = CountingSemaphore::getInstance();
+            const size_t wanted = threads > 0 ? static_cast<size_t>(threads) : semaphore.getMaxCount();
+            const size_t workers = std::min(wanted, tasks.size());
+            if (workers <= 1) {
+                std::vector<size_t> cell(m_);
+                for (const auto& task : tasks) countPair(X, y, pairs, triples, task.first, task.second, cell);
+                return;
+            }
+            // The buffers are reserved here: nothing can throw inside a thread
+            std::vector<std::vector<size_t>> cells(workers, std::vector<size_t>(m_));
+            std::atomic<size_t> next{ 0 };
+            auto worker = [&](size_t w) {
+                for (size_t task = next.fetch_add(1); task < tasks.size(); task = next.fetch_add(1)) {
+                    countPair(X, y, pairs, triples, tasks[task].first, tasks[task].second, cells[w]);
+                }
+                semaphore.release();
+                };
+            std::vector<std::thread> pool;
+            pool.reserve(workers);
+            try {
+                for (size_t w = 0; w < workers; ++w) {
+                    semaphore.acquire();
+                    try {
+                        pool.emplace_back(worker, w);
                     }
-                    const size_t stride = static_cast<size_t>(s_[j]) * s_[k] * C_;
-                    for (int i = 0; i < j; ++i) {
-                        T* tripleBlock = triples.data() + tripleOffset_[tripleIndex(i, j, k)];
-                        const int* xi = X[i].data();
-                        for (long t = 0; t < m_; ++t) {
-                            tripleBlock[xi[t] * stride + cell[t]]++;
-                        }
+                    catch (...) {
+                        semaphore.release();
+                        throw;
                     }
+                }
+            }
+            catch (...) {
+                // A thread that could not start: the ones running stop and are waited for
+                next.store(tasks.size());
+                for (auto& thread : pool) thread.join();
+                throw;
+            }
+            for (auto& thread : pool) thread.join();
+        }
+        // The pair j < k: its block, and the blocks of the triples (i, j, k), i < j
+        template <typename T>
+        void countPair(const std::vector<std::vector<int>>& X, const std::vector<int>& y, std::vector<T>& pairs, std::vector<T>& triples, int j, int k,
+            std::vector<size_t>& cell) const
+        {
+            // The cell of every instance in the block of the pair, which is
+            // also the cell inside every slice x_i of the triples (i, j, k)
+            T* pairBlock = pairs.data() + pairOffset_[pairIndex(j, k)];
+            for (long t = 0; t < m_; ++t) {
+                cell[t] = (static_cast<size_t>(X[j][t]) * s_[k] + X[k][t]) * C_ + y[t];
+                pairBlock[cell[t]]++;
+            }
+            const size_t stride = static_cast<size_t>(s_[j]) * s_[k] * C_;
+            for (int i = 0; i < j; ++i) {
+                T* tripleBlock = triples.data() + tripleOffset_[tripleIndex(i, j, k)];
+                const int* xi = X[i].data();
+                for (long t = 0; t < m_; ++t) {
+                    tripleBlock[xi[t] * stride + cell[t]]++;
                 }
             }
         }
