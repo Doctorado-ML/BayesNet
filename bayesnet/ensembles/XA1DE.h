@@ -23,6 +23,8 @@ namespace bayesnet {
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
     protected:
         void buildModel(const torch::Tensor& weights) override {};
+        // Every instance weighs the same: the weights that fit receives are
+        // not used, as in 1.5.1
         void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
     private:
         std::string version = "1.0.1";

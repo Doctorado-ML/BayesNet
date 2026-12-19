@@ -9,7 +9,8 @@
 // three features and that class, is kept once per triple i < j < k. The three
 // SP2DE that share the triple, with superparents (i,j), (i,k) and (j,k), read
 // the same cell: the feature that is left is the child. Keeping a table per
-// pair and child, as Xaode2de does, holds every count three times.
+// pair and child, as Xaode2de did (the engine of 1.5.1, now in tests/), holds
+// every count three times.
 //
 // The counts are integers: with uniform weights a cell depends only on how
 // many instances fell in it. They take 16 bits when the training set has up to

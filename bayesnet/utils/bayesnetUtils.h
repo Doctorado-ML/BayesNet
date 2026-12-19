@@ -54,7 +54,7 @@ namespace bayesnet {
         }
     }
     // Number of states of a variable in the probability tables of the X family
-    // (Xaode, Xaode2de, XSpode, XSp2de). The `states` map handed to fit lists every
+    // (Xaode, Xa2de, XSpode, XSp2de). The `states` map handed to fit lists every
     // value the variable can take, in training and in test (Platform builds it from
     // both partitions), so its size is the cardinality to use: a value that never
     // occurs in the training data still needs its own, smoothed, cell when it shows
