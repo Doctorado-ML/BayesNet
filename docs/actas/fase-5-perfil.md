@@ -4,7 +4,7 @@ Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, §5 fase 5). El paso mi
 
 - **Fecha**: 2026-12-19.
 - **Conclusión**: la hipótesis del plan se confirma. **Entre el 56 % y el 90 % del tiempo de `XBA2DE` se va en el ranking de pares** (`Metrics::SelectKPairs`: entropías condicionadas con `torch::bincount`), y casi todo lo demás en la maquinaria de libtorch que ese ranking mueve. **`XSp2de` entero (ajuste y predicción) no llega al 1 %.**
-- **Recomendación**: retirar los pasos 5.2 y 5.3. La decisión es de Ricardo.
+- **Decisión** (Ricardo, 2026-12-19, a propuesta de Claude): **los pasos 5.2 y 5.3 se retiran**, y el coste del ranking de pares queda en la incidencia #106, para después de la 2.0.0.
 
 ## Cómo se ha medido
 
@@ -116,12 +116,15 @@ Ninguno de los dos toca el sitio donde está el tiempo.
 
 El coste está en `Metrics::SelectKPairs` y en las funciones que usa (`bayesnet/utils/BayesMetrics.cc`): para cada par de variables calcula entropías condicionadas con tensores de libtorch, y lo hace en cada ronda.
 
-Mejorarlo queda **fuera de la 2.0.0**, por la misma razón que desaconseja el 5.2: cualquier cambio en cómo se suman esas entropías puede mover el último bit de la información mutua, cambiar un desempate del ranking y, con él, la secuencia de pares de S3–S8. Se propone abrir una incidencia para después de la 2.0.0, con este perfil como punto de partida.
+Mejorarlo queda **fuera de la 2.0.0**, por la misma razón que desaconseja el 5.2: cualquier cambio en cómo se suman esas entropías puede mover el último bit de la información mutua, cambiar un desempate del ranking y, con él, la secuencia de pares de S3–S8. Queda en la incidencia #106, para después de la 2.0.0, con este perfil como punto de partida.
 
-## Decisión pendiente
+## Decisión
 
-| | Qué | Quién |
-|---|---|---|
-| 1 | Retirar los pasos 5.2 y 5.3 (recomendado) o hacerlos | Ricardo |
-| 2 | Si se retiran, la puerta de nivel 2 de la fase 5 (muestra de S3–S8 idéntica a la segunda ejecución) no tiene nada nuevo que comprobar: `XSp2de` y `XBA2DE` no cambian en la fase | Ricardo |
-| 3 | Abrir la incidencia del ranking de pares para después de la 2.0.0 | Ricardo decide |
+Tomada por Ricardo el 2026-12-19, a propuesta de Claude:
+
+| | Qué |
+|---|---|
+| 1 | Los pasos 5.2 (logaritmos en `XSp2de`) y 5.3 (normalización en el sitio) **se retiran** de la 2.0.0 |
+| 2 | El coste del ranking de pares queda en la incidencia #106, para después de la 2.0.0 |
+
+Con ello la fase 5 termina aquí: `XSp2de` y `XBA2DE` no cambian en la fase, y su puerta de nivel 2 (una muestra de folds de S3–S8 idéntica a la segunda ejecución) no tiene nada nuevo que comprobar. Esas series se repiten enteras en el paso 7.5, sobre el commit candidato. Este informe hace de acta de la fase.
