@@ -94,8 +94,15 @@ namespace bayesnet {
         auto y_ = TensorUtils::to_vector<int>(y);
         return score(X_, y_);
     }
+    std::vector<std::vector<double>> ExpClf::predict_proba(std::vector<std::vector<int>>& test_data)
+    {
+        return predict_proba(static_cast<const std::vector<std::vector<int>>&>(test_data));
+    }
     std::vector<std::vector<double>> ExpClf::predict_proba(const std::vector<std::vector<int>>& test_data)
     {
+        if (!fitted) {
+            throw std::logic_error(CLASSIFIER_NOT_FITTED);
+        }
         int test_size = test_data[0].size();
         int sample_size = test_data.size();
         auto probabilities = std::vector<std::vector<double>>(test_size, std::vector<double>(aode_.statesClass()));

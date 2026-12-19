@@ -55,6 +55,10 @@ namespace bayesnet {
         }
         return y;
     }
+    std::vector<std::vector<double>> XA2DE::predict_proba(std::vector<std::vector<int>>& test_data)
+    {
+        return predict_proba(static_cast<const std::vector<std::vector<int>>&>(test_data));
+    }
     std::vector<std::vector<double>> XA2DE::predict_proba(const std::vector<std::vector<int>>& test_data)
     {
         if (!fitted) {

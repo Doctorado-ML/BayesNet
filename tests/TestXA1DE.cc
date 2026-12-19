@@ -10,6 +10,9 @@
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "bayesnet/ensembles/XA1DE.h"
+#include "bayesnet/ensembles/XBA2DE.h"
+#include "bayesnet/ensembles/XBAODE.h"
+#include "bayesnet/ensembles/XA2DE.h"
 #include "bayesnet/classifiers/XSPODE.h"
 #include "TestUtils.h"
 #include <algorithm>
@@ -142,4 +145,66 @@ TEST_CASE("XA1DE: the min_frequency hyperparameter", "[XA1DE]")
     REQUIRE_THROWS_WITH(clf.setHyperparameters({ { "min_frequency", -1 } }), Catch::Matchers::ContainsSubstring("min_frequency"));
     // A valid value next to a name that does not exist is rejected too
     REQUIRE_THROWS_AS(clf.setHyperparameters({ { "min_frequency", 2 }, { "no_such_thing", 1 } }), std::invalid_argument);
+}
+TEST_CASE("predict_proba with vectors through a pointer to BaseClassifier", "[XA1DE][XA2DE][XBAODE][XBA2DE]")
+{
+    // XA1DE and XA2DE declared predict_proba(const vector&), which hid the
+    // virtual of the base instead of overriding it: through the base, the
+    // answer was that of an ensemble without models (BayesNet#73)
+    auto raw = RawDatasets("glass", true);
+    auto fit = [&raw](bayesnet::BaseClassifier& clf) {
+        clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    };
+    auto requireAnswer = [&raw](bayesnet::BaseClassifier& clf) {
+        std::vector<std::vector<double>> proba;
+        REQUIRE_NOTHROW(proba = clf.predict_proba(raw.Xv));
+        auto labels = clf.predict(raw.Xv);
+        REQUIRE(proba.size() == static_cast<size_t>(raw.nSamples));
+        for (size_t i = 0; i < proba.size(); ++i) {
+            REQUIRE(proba[i].size() == static_cast<size_t>(raw.classNumStates));
+            double sum = 0.0;
+            for (double p : proba[i]) sum += p;
+            REQUIRE(std::abs(sum - 1.0) < 1e-9);
+            REQUIRE(std::distance(proba[i].begin(), std::max_element(proba[i].begin(), proba[i].end())) == labels[i]);
+        }
+        return proba;
+    };
+    SECTION("XA1DE")
+    {
+        bayesnet::XA1DE clf;
+        fit(clf);
+        const auto& constX = raw.Xv;
+        REQUIRE(requireAnswer(clf) == clf.predict_proba(constX));
+        REQUIRE(clf.predict_proba(raw.Xv) == clf.predict_proba(constX));
+    }
+    SECTION("XA2DE")
+    {
+        bayesnet::XA2DE clf;
+        fit(clf);
+        const auto& constX = raw.Xv;
+        REQUIRE(requireAnswer(clf) == clf.predict_proba(constX));
+        REQUIRE(clf.predict_proba(raw.Xv) == clf.predict_proba(constX));
+    }
+    SECTION("XBAODE")
+    {
+        bayesnet::XBAODE clf;
+        fit(clf);
+        requireAnswer(clf);
+    }
+    SECTION("XBA2DE")
+    {
+        bayesnet::XBA2DE clf;
+        fit(clf);
+        requireAnswer(clf);
+    }
+    SECTION("Not fitted")
+    {
+        bayesnet::XA1DE a1de;
+        bayesnet::XA2DE a2de;
+        bayesnet::BaseClassifier* models[] = { &a1de, &a2de };
+        for (auto* clf : models) {
+            REQUIRE_THROWS_AS(clf->predict_proba(raw.Xv), std::logic_error);
+            REQUIRE_THROWS_WITH(clf->predict_proba(raw.Xv), "Classifier has not been fitted");
+        }
+    }
 }

@@ -25,24 +25,27 @@ namespace {
             REQUIRE(actual[i] == expected[i]);
         }
     }
-    // The models are used through their own type: XA1DE and XA2DE do not
-    // answer predict_proba through a pointer to BaseClassifier
+    // The answers are asked through BaseClassifier, as a user of the library
+    // would (BayesNet#73)
     template <typename Model, typename Factory>
     void checkRefit(Factory create)
     {
-        auto fit = [](Model& clf, RawDatasets& raw) {
+        auto fit = [](bayesnet::BaseClassifier& clf, RawDatasets& raw) {
             clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+        };
+        auto proba = [](bayesnet::BaseClassifier& clf, RawDatasets& raw) {
+            return clf.predict_proba(raw.Xv);
         };
         SECTION("Twice with the same data")
         {
             auto raw = RawDatasets("iris", true);
             Model fresh = create();
             fit(fresh, raw);
-            auto expected = fresh.predict_proba(raw.Xv);
+            auto expected = proba(fresh, raw);
             Model clf = create();
             fit(clf, raw);
             fit(clf, raw);
-            requireSame(clf.predict_proba(raw.Xv), expected);
+            requireSame(proba(clf, raw), expected);
             REQUIRE(clf.getNumberOfStates() == fresh.getNumberOfStates());
         }
         SECTION("With another dataset before")
@@ -59,7 +62,7 @@ namespace {
                 fit(fresh, *raw);
                 fit(clf, *raw);
                 INFO("Dataset with " << raw->features.size() << " features and " << raw->nSamples << " instances");
-                requireSame(clf.predict_proba(raw->Xv), fresh.predict_proba(raw->Xv));
+                requireSame(proba(clf, *raw), proba(fresh, *raw));
                 REQUIRE(clf.getNumberOfStates() == fresh.getNumberOfStates());
                 REQUIRE(clf.score(raw->Xv, raw->yv) == fresh.score(raw->Xv, raw->yv));
             }
