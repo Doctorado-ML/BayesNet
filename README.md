@@ -62,6 +62,7 @@ The project uses [Conan](https://conan.io/) for dependency management and provid
 - [Conan](https://conan.io/) package manager (`pip install conan`)
 - CMake 3.27+
 - C++17 compatible compiler
+- Only for `make test-asan` and `make test-tsan`: the sanitizer runtimes of the compiler. With GCC on Fedora and RHEL they are separate packages (`sudo dnf install libasan libubsan libtsan`); on Debian and Ubuntu they come with `g++`, and on macOS with Apple clang
 
 ### Getting the code
 
@@ -87,6 +88,16 @@ make buildd         # Build the debug version
 make test           # Run the tests
 ```
 
+#### Sanitizers
+
+```bash
+make test-asan      # Tests with AddressSanitizer and UndefinedBehaviorSanitizer (build_Asan)
+make test-tsan      # Tests with ThreadSanitizer (build_Tsan)
+make test-tsan opt="[Counts]"   # One category
+```
+
+Each one has a build of its own, configured the first time. They need the sanitizer runtimes of the compiler: see the prerequisites.
+
 #### Coverage Analysis
 
 ```bash
@@ -111,6 +122,8 @@ make sample fname=tests/data/iris.arff model=AODE  # Use specific model
 - `buildd` - Build debug targets
 - `buildr` - Build release targets
 - `test` - Run all tests (use `opt="-s"` for verbose output)
+- `test-asan` - Run the tests with AddressSanitizer and UndefinedBehaviorSanitizer (needs `libasan` and `libubsan`)
+- `test-tsan` - Run the tests with ThreadSanitizer (needs `libtsan`)
 - `coverage` - Generate test coverage report
 - `viewcoverage` - Open coverage report in browser
 - `sample` - Build and run sample application

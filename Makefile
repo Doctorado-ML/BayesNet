@@ -1,12 +1,13 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
-.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-upload conan-clean sample golden asan-setup test-asan
+.PHONY: viewcoverage coverage coverage-setup setup help install uninstall diagrams buildr buildd test clean updatebadge doc doc-install clean-test debug release conan-create conan-upload conan-clean sample golden asan-setup test-asan tsan-setup test-tsan
 
 f_release = build_Release
 f_debug = build_Debug
 version := $(shell grep -A2 "^project" CMakeLists.txt | sed -n 's/.*VERSION \([0-9.]*\).*/\1/p' | head -1)
 f_coverage = build_Coverage
 f_asan = build_Asan
+f_tsan = build_Tsan
 f_diagrams = diagrams
 app_targets = bayesnet
 test_targets = TestBayesNet
@@ -90,7 +91,7 @@ setup: ## Install dependencies for tests and coverage
 clean: ## Clean the project
 	@echo ">>> Cleaning the project..."
 	@if test -f CMakeCache.txt ; then echo "- Deleting CMakeCache.txt"; rm -f CMakeCache.txt; fi
-	@for folder in $(f_release) $(f_debug) $(f_coverage) $(f_asan) vpcpkg_installed install_test ; do \
+	@for folder in $(f_release) $(f_debug) $(f_coverage) $(f_asan) $(f_tsan) vpcpkg_installed install_test ; do \
 		if test -d "$$folder" ; then \
 			echo "- Deleting $$folder folder" ; \
 			rm -rf "$$folder"; \
@@ -113,6 +114,9 @@ coverage-setup: ## Setup the instrumented build used by make coverage
 
 asan-setup: ## Setup the build with ASan and UBSan used by make test-asan
 	@$(call setup_target,"Debug","$(f_asan)",-DENABLE_TESTING=ON -DENABLE_SANITIZERS=ON)
+
+tsan-setup: ## Setup the build with ThreadSanitizer used by make test-tsan
+	@$(call setup_target,"Debug","$(f_tsan)",-DENABLE_TESTING=ON -DENABLE_TSAN=ON)
 
 buildd: ## Build the debug && test targets
 	@cmake --build $(f_debug) --config Debug -t $(app_targets) --parallel $(JOBS)
@@ -176,6 +180,13 @@ test-asan: ## Build and run the tests with ASan and UBSan (opt="[Network]" to ru
 	@if [ ! -d $(f_asan) ] ; then $(MAKE) asan-setup ; fi
 	@cmake --build $(f_asan) -t $(test_targets) --parallel $(JOBS)
 	@cd $(f_asan)/tests && ASAN_OPTIONS=$(asan_options) UBSAN_OPTIONS=print_stacktrace=1 ./TestBayesNet $(opt)
+	@echo ">>> Done";
+
+test-tsan: ## Build and run the tests with ThreadSanitizer (opt="[Counts]" to run only that category)
+	@echo ">>> Running BayesNet tests with ThreadSanitizer..."
+	@if [ ! -d $(f_tsan) ] ; then $(MAKE) tsan-setup ; fi
+	@cmake --build $(f_tsan) -t $(test_targets) --parallel $(JOBS)
+	@cd $(f_tsan)/tests && TSAN_OPTIONS=halt_on_error=1 ./TestBayesNet $(opt)
 	@echo ">>> Done";
 
 golden: ## Regenerate the golden regression files (tests/data/golden). Only when a change of behaviour is intended!

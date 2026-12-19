@@ -1366,6 +1366,25 @@ TEST_CASE("Xa2de is the mean of the posteriors of every SP2DE", "[Oracle][XA2DE]
         requireDistribution(a2de.predict_proba(x), oracle.posterior(x), WEKA);
     }
 }
+TEST_CASE("Xa2de predicts the same with 1, 4 and 12 threads", "[Oracle][XA2DE]")
+{
+    // Not close: the same doubles. The counts are integers, and nothing else
+    // of the fit depends on the threads
+    std::string dataset = GENERATE("glass", "ecoli", "diabetes");
+    auto fold = load_fold(dataset);
+    auto smoothing = GENERATE(bayesnet::Smoothing::mEstimate(), bayesnet::Smoothing::additive());
+    auto data = library_data(fold.X_train, fold.y_train, {}, fold.cardinality, fold.numClasses);
+    auto X_train = columns(fold.X_train, fold.cardinality.size());
+    bayesnet::Xa2de one, four, twelve;
+    one.fit(X_train, fold.y_train, data.features, data.className, data.states, smoothing, true, 1);
+    four.fit(X_train, fold.y_train, data.features, data.className, data.states, smoothing, true, 4);
+    twelve.fit(X_train, fold.y_train, data.features, data.className, data.states, smoothing, true, 12);
+    for (const auto& x : fold.X_test) {
+        const auto p = one.predict_proba(x);
+        REQUIRE(four.predict_proba(x) == p);
+        REQUIRE(twelve.predict_proba(x) == p);
+    }
+}
 TEST_CASE("Xa2de: by hand and border cases", "[Oracle][XA2DE]")
 {
     const auto m1 = bayesnet::Smoothing::mEstimate();

@@ -17,6 +17,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 #include "TestUtils.h"
 #include "bayesnet/ensembles/TripleCounts.hpp"
+#include "bayesnet/utils/CountingSemaphore.h"
 
 using bayesnet::TripleCounts;
 
@@ -26,6 +27,30 @@ namespace {
         std::vector<int> result;
         for (const auto& feature : raw.features) result.push_back(static_cast<int>(raw.states.at(feature).size()));
         return result;
+    }
+    // m instances with those cardinalities, from a generator of its own:
+    // the same on every platform
+    struct Synthetic {
+        std::vector<std::vector<int>> X;
+        std::vector<int> y;
+    };
+    Synthetic synthetic(const std::vector<int>& cardinality, int numClasses, int m)
+    {
+        Synthetic data;
+        data.X.assign(cardinality.size(), std::vector<int>(m));
+        data.y.resize(m);
+        uint64_t state = 88172645463325252ULL;
+        auto next = [&state]() {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            return state >> 11;
+        };
+        for (int t = 0; t < m; ++t) {
+            for (size_t f = 0; f < cardinality.size(); ++f) data.X[f][t] = static_cast<int>(next() % cardinality[f]);
+            data.y[t] = static_cast<int>(next() % numClasses);
+        }
+        return data;
     }
     // m instances of n features, all with the same values
     std::vector<std::vector<int>> constant(int n, int m, int value)
@@ -207,4 +232,50 @@ TEST_CASE("Triple counts: few features, refit and wrong data", "[Counts]")
         REQUIRE_THROWS_AS(counts.pair(1, 1, 0, 0, 0), std::invalid_argument);
         REQUIRE_THROWS_AS(counts.triple(0, 1, 1, 0, 0, 0, 0), std::invalid_argument);
     }
+}
+TEST_CASE("Triple counts are the same with 1, 4 and 12 threads", "[Counts]")
+{
+    // 16 bits and 32 bits. 9 features are 36 pairs, the tasks the threads share
+    const int m = GENERATE(3000, 70000);
+    const std::vector<int> card = { 2, 3, 5, 2, 4, 3, 2, 6, 3 };
+    const int C = 3;
+    auto data = synthetic(card, C, m);
+    auto& semaphore = CountingSemaphore::getInstance();
+    TripleCounts one, four, twelve, byDefault;
+    one.fit(data.X, data.y, card, C, 1);
+    four.fit(data.X, data.y, card, C, 4);
+    twelve.fit(data.X, data.y, card, C, 12);
+    byDefault.fit(data.X, data.y, card, C);
+    // Every slot of the semaphore is back
+    REQUIRE(semaphore.getCount() == semaphore.getMaxCount());
+    REQUIRE(one.bits() == (m <= 65535 ? 16 : 32));
+    // Something was counted: every pair block adds up to the instances
+    REQUIRE(std::accumulate(one.pairs16().begin(), one.pairs16().end(), 0L) + std::accumulate(one.pairs32().begin(), one.pairs32().end(), 0L) == 36L * m);
+    REQUIRE(std::accumulate(one.triples16().begin(), one.triples16().end(), 0L) + std::accumulate(one.triples32().begin(), one.triples32().end(), 0L) == 84L * m);
+    for (const TripleCounts* other : { &four, &twelve, &byDefault }) {
+        REQUIRE(other->pairs16() == one.pairs16());
+        REQUIRE(other->pairs32() == one.pairs32());
+        REQUIRE(other->triples16() == one.triples16());
+        REQUIRE(other->triples32() == one.triples32());
+        for (int c = 0; c < C; ++c) REQUIRE(other->classCount(c) == one.classCount(c));
+    }
+}
+TEST_CASE("Triple counts: more threads than pairs, and a wrong number of them", "[Counts]")
+{
+    auto& semaphore = CountingSemaphore::getInstance();
+    TripleCounts counts;
+    // Three features are three pairs; two, one; one, none
+    for (int n = 1; n <= 3; ++n) {
+        const std::vector<int> card(n, 3);
+        auto data = synthetic(card, 2, 500);
+        TripleCounts one;
+        one.fit(data.X, data.y, card, 2, 1);
+        counts.fit(data.X, data.y, card, 2, 12);
+        REQUIRE(counts.pairs16() == one.pairs16());
+        REQUIRE(counts.triples16() == one.triples16());
+        REQUIRE(semaphore.getCount() == semaphore.getMaxCount());
+    }
+    auto data = synthetic({ 2, 2, 2 }, 2, 10);
+    REQUIRE_THROWS_AS(counts.fit(data.X, data.y, { 2, 2, 2 }, 2, -1), std::invalid_argument);
+    REQUIRE_THROWS_WITH(counts.fit(data.X, data.y, { 2, 2, 2 }, 2, -1), Catch::Matchers::ContainsSubstring("threads"));
 }
