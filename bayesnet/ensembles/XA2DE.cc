@@ -4,10 +4,8 @@
 // SPDX-License-Identifier: MIT
 // ***************************************************************
 
-#include <pthread.h>
-#include <functional>  // std::cref
-#include <thread>
 #include "XA2DE.h"
+#include "bayesnet/utils/Parallel.h"
 #include "bayesnet/utils/TensorUtils.h"
 
 namespace bayesnet {
@@ -69,33 +67,15 @@ namespace bayesnet {
         auto probabilities = std::vector<std::vector<double>>(test_size, std::vector<double>(aode_.statesClass()));
 
         int chunk_size = std::min(150, int(test_size / semaphore_.getMaxCount()) + 1);
-        std::vector<std::thread> threads;
-        auto worker = [&](const std::vector<std::vector<int>>& samples, int begin, int chunk, int sample_size, std::vector<std::vector<double>>& predictions) {
-            std::string threadName = "XA2DE-" + std::to_string(begin) + "-" + std::to_string(chunk);
-#if defined(__linux__)
-            pthread_setname_np(pthread_self(), threadName.c_str());
-#else
-            pthread_setname_np(threadName.c_str());
-#endif
+        parallelChunks(test_size, chunk_size, "XA2DE", [&](size_t begin, size_t end) {
             std::vector<int> instance(sample_size);
-            for (int sample = begin; sample < begin + chunk; ++sample) {
+            for (size_t sample = begin; sample < end; ++sample) {
                 for (int feature = 0; feature < sample_size; ++feature) {
-                    instance[feature] = samples[feature][sample];
+                    instance[feature] = test_data[feature][sample];
                 }
-                predictions[sample] = aode_.predict_proba(instance);
+                probabilities[sample] = aode_.predict_proba(instance);
             }
-            semaphore_.release();
-            };
-        for (int begin = 0; begin < test_size; begin += chunk_size) {
-            int chunk = std::min(chunk_size, test_size - begin);
-            semaphore_.acquire();
-            // std::cref: without it std::thread copies the whole test set into
-            // every chunk's argument tuple, i.e. O(m^2 * n) bytes over the m/150 chunks.
-            threads.emplace_back(worker, std::cref(test_data), begin, chunk, sample_size, std::ref(probabilities));
-        }
-        for (auto& thread : threads) {
-            thread.join();
-        }
+            });
         return probabilities;
     }
     std::vector<int> XA2DE::predict(std::vector<std::vector<int>>& test_data)

@@ -11,6 +11,7 @@
 #include "Network.h"
 #include "bayesnet/utils/bayesnetUtils.h"
 #include "bayesnet/utils/CountingSemaphore.h"
+#include "bayesnet/utils/Parallel.h"
 #include <pthread.h>
 #include <fstream>
 namespace bayesnet {
@@ -274,32 +275,19 @@ namespace bayesnet {
     void Network::completeFit(const std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const Smoothing& smoothing)
     {
         setStates(states);
-        std::vector<std::thread> threads;
-        auto& semaphore = CountingSemaphore::getInstance();
         const double n_samples = static_cast<double>(samples.size(1));
         // The smoothing is stated in instances and applied in units of weight:
         // an instance is worth the sum of the weights over the number of instances
         const double weight_sum = weights.sum().item<double>();
-        auto worker = [&](std::pair<const std::string, std::unique_ptr<Node>>& node, int i) {
-            std::string threadName = "FitWorker-" + std::to_string(i);
-#if defined(__linux__)
-            pthread_setname_np(pthread_self(), threadName.c_str());
-#else
-            pthread_setname_np(threadName.c_str());
-#endif
+        std::vector<Node*> toFit;
+        for (auto& node : nodes) toFit.push_back(node.second.get());
+        // One thread per node
+        parallelChunks(toFit.size(), 1, "FitWorker", [&](size_t begin, size_t) {
+            Node* node = toFit[begin];
             // Every table is smoothed on its own, with the cardinality of its variable
-            double smoothing_factor = smoothing.cell(node.second->getNumStates(), weight_sum, n_samples);
-            node.second->computeCPT(samples, features, smoothing_factor, weights);
-            semaphore.release();
-            };
-        int i = 0;
-        for (auto& node : nodes) {
-            semaphore.acquire();
-            threads.emplace_back(worker, std::ref(node), i++);
-        }
-        for (auto& thread : threads) {
-            thread.join();
-        }
+            double smoothing_factor = smoothing.cell(node->getNumStates(), weight_sum, n_samples);
+            node->computeCPT(samples, features, smoothing_factor, weights);
+            });
         fitted = true;
     }
     torch::Tensor Network::predict_tensor(const torch::Tensor& samples, const bool proba)
@@ -313,33 +301,19 @@ namespace bayesnet {
                 ") does not match the number of features (" + std::to_string(features.size() - 1) + ")");
         }
         torch::Tensor result;
-        std::vector<std::thread> threads;
         std::mutex mtx;
-        auto& semaphore = CountingSemaphore::getInstance();
         result = torch::zeros({ samples.size(1), classNumStates }, torch::kFloat64);
-        auto worker = [&](const torch::Tensor& sample, int i) {
-            std::string threadName = "PredictWorker-" + std::to_string(i);
-#if defined(__linux__)
-            pthread_setname_np(pthread_self(), threadName.c_str());
-#else
-            pthread_setname_np(threadName.c_str());
-#endif
+        // One thread per sample
+        parallelChunks(samples.size(1), 1, "PredictWorker", [&](size_t begin, size_t) {
+            const int i = static_cast<int>(begin);
+            const torch::Tensor sample = samples.index({ "...", i });
             auto psample = predict_sample(sample);
             auto temp = torch::tensor(psample, torch::kFloat64);
             {
                 std::lock_guard<std::mutex> lock(mtx);
                 result.index_put_({ i, "..." }, temp);
             }
-            semaphore.release();
-            };
-        for (int i = 0; i < samples.size(1); ++i) {
-            semaphore.acquire();
-            const torch::Tensor sample = samples.index({ "...", i });
-            threads.emplace_back(worker, sample, i);
-        }
-        for (auto& thread : threads) {
-            thread.join();
-        }
+            });
         if (proba)
             return result;
         return result.argmax(1);
@@ -369,33 +343,16 @@ namespace bayesnet {
                 ") does not match the number of features (" + std::to_string(features.size() - 1) + ")");
         }
         std::vector<int> predictions(tsamples[0].size(), 0);
-        std::vector<int> sample;
-        std::vector<std::thread> threads;
-        auto& semaphore = CountingSemaphore::getInstance();
-        auto worker = [&](const std::vector<int>& sample, const int row, int& prediction) {
-            std::string threadName = "(V)PWorker-" + std::to_string(row);
-#if defined(__linux__)
-            pthread_setname_np(pthread_self(), threadName.c_str());
-#else
-            pthread_setname_np(threadName.c_str());
-#endif
-            auto classProbabilities = predict_sample(sample);
-            auto maxElem = max_element(classProbabilities.begin(), classProbabilities.end());
-            int predictedClass = distance(classProbabilities.begin(), maxElem);
-            prediction = predictedClass;
-            semaphore.release();
-            };
-        for (int row = 0; row < tsamples[0].size(); ++row) {
-            sample.clear();
-            for (int col = 0; col < tsamples.size(); ++col) {
+        // One thread per sample
+        parallelChunks(tsamples[0].size(), 1, "(V)PWorker", [&](size_t row, size_t) {
+            std::vector<int> sample;
+            for (size_t col = 0; col < tsamples.size(); ++col) {
                 sample.push_back(tsamples[col][row]);
             }
-            semaphore.acquire();
-            threads.emplace_back(worker, sample, row, std::ref(predictions[row]));
-        }
-        for (auto& thread : threads) {
-            thread.join();
-        }
+            auto classProbabilities = predict_sample(sample);
+            auto maxElem = max_element(classProbabilities.begin(), classProbabilities.end());
+            predictions[row] = distance(classProbabilities.begin(), maxElem);
+            });
         return predictions;
     }
     // Return mxn std::vector of probabilities
@@ -411,31 +368,14 @@ namespace bayesnet {
                 ") does not match the number of features (" + std::to_string(features.size() - 1) + ")");
         }
         std::vector<std::vector<double>> predictions(tsamples[0].size(), std::vector<double>(classNumStates, 0.0));
-        std::vector<int> sample;
-        std::vector<std::thread> threads;
-        auto& semaphore = CountingSemaphore::getInstance();
-        auto worker = [&](const std::vector<int>& sample, int row, std::vector<double>& predictions) {
-            std::string threadName = "(V)PWorker-" + std::to_string(row);
-#if defined(__linux__)
-            pthread_setname_np(pthread_self(), threadName.c_str());
-#else
-            pthread_setname_np(threadName.c_str());
-#endif
-            std::vector<double> classProbabilities = predict_sample(sample);
-            predictions = classProbabilities;
-            semaphore.release();
-            };
-        for (int row = 0; row < tsamples[0].size(); ++row) {
-            sample.clear();
-            for (int col = 0; col < tsamples.size(); ++col) {
+        // One thread per sample
+        parallelChunks(tsamples[0].size(), 1, "(V)PWorker", [&](size_t row, size_t) {
+            std::vector<int> sample;
+            for (size_t col = 0; col < tsamples.size(); ++col) {
                 sample.push_back(tsamples[col][row]);
             }
-            semaphore.acquire();
-            threads.emplace_back(worker, sample, row, std::ref(predictions[row]));
-        }
-        for (auto& thread : threads) {
-            thread.join();
-        }
+            predictions[row] = predict_sample(sample);
+            });
         return predictions;
     }
     double Network::score(const std::vector<std::vector<int>>& tsamples, const std::vector<int>& labels)
