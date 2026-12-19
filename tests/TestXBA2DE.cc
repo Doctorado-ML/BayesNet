@@ -65,14 +65,17 @@ TEST_CASE("Feature selection seeding is rejected", "[XBA2DE]")
 TEST_CASE("Order asc, desc & random", "[XBA2DE]")
 {
     auto raw = RawDatasets("glass", true);
-    std::map<std::string, double> scores{ {"asc", 0.81775701}, {"desc", 0.822429895}, {"rand", 0.831775725} };
+    std::map<std::string, double> scores{ {"asc", 0.81775701}, {"desc", 0.822429895}, {"rand", 0.822429895} };
     for (const std::string& order : { "asc", "desc", "rand" }) {
         auto clf = bayesnet::XBA2DE();
-        clf.setHyperparameters({
+        nlohmann::json hyperparameters = {
             {"order", order},
             {"maxTolerance", 1},
             {"convergence", true},
-            });
+            };
+        // order = "rand" needs a seed
+        if (order == "rand") hyperparameters["seed"] = 1;
+        clf.setHyperparameters(hyperparameters);
         clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
         auto score = clf.score(raw.Xv, raw.yv);
         auto scoret = clf.score(raw.Xt, raw.yt);
@@ -303,7 +306,10 @@ TEST_CASE("Weightless keeps the other exit conditions", "[XBA2DE]")
     // Convergence still prunes, and random order still works, in weightless mode.
     for (const std::string& order : { "desc", "rand" }) {
         TestXBA2DE conv;
-        conv.setHyperparameters({ {"weightless", true}, {"convergence", true}, {"maxTolerance", 1}, {"order", order} });
+        nlohmann::json hyperparameters = { {"weightless", true}, {"convergence", true}, {"maxTolerance", 1}, {"order", order} };
+        // order = "rand" needs a seed
+        if (order == "rand") hyperparameters["seed"] = 1;
+        conv.setHyperparameters(hyperparameters);
         conv.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
         INFO("order: " << order);
         REQUIRE(conv.get_n_models() < 36);

@@ -81,5 +81,17 @@ namespace bayesnet {
         for (int64_t i = 0; i < rows * instances; ++i) hash.add32(values[i]);
         return hash.value();
     }
+    // Seed to shuffle with order = "rand": the seed given, combined with the
+    // fingerprint of the training data. FNV-1a over the 8 bytes of the seed
+    // and the 8 of the fingerprint, folded to the 32 bits that std::mt19937
+    // takes.
+    inline uint32_t randomOrderSeed(uint64_t seed, uint64_t fingerprintOfData)
+    {
+        Fnv1a64 hash;
+        hash.add64(seed);
+        hash.add64(fingerprintOfData);
+        const uint64_t value = hash.value();
+        return static_cast<uint32_t>(value ^ (value >> 32));
+    }
 }
 #endif // FINGERPRINT_H

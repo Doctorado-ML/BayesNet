@@ -177,6 +177,16 @@ throws `std::runtime_error` with the memory needed and the limit.
 
 #### - XBAODE
 
+`BoostAODE`, `XBAODE`, `BoostA2DE` and `XBA2DE` take `order`: `"desc"` (default),
+`"asc"` or `"rand"`. **`order: "rand"` needs `seed`**, an integer, 0 or greater,
+and `seed` is rejected with any other order. The features (or the pairs) are
+shuffled with the combination of `seed` and a fingerprint of the training data
+that `fit` receives: the same seed gives another permutation on every training
+set, so the folds of a cross validation do not share one, and always the same
+on the same data. The seed used is in the notes of the model (`getNotes`).
+`seed: 173` does **not** give the order that 1.5.1 used, which was the same for
+every training set.
+
 #### - BoostA2DE
 
 Accepts the hyperparameters of `BoostAODE`, including `weightless` (see XBA2DE).

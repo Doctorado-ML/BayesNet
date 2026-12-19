@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the six boosting series of the BoostA2DE experiment (S3 to S8) with the
+# Runs the boosting series of the BoostA2DE experiment (S3 to S8, without S7) with the
 # library of this tree on the given datasets, with ADDITIVE alpha = 1, which is
 # the ORIGINAL smoothing of 1.5.1. tests/level2/compare.py then compares every
 # fold with the second execution.
@@ -22,7 +22,9 @@ for dataset in "$@"; do
     run S4 XBA2DE '{}' "$dataset"
     run S5 XBA2DE '{"beta":0}' "$dataset"
     run S6 XBA2DE '{"beta":5}' "$dataset"
-    run S7 XBA2DE '{"order":"rand"}' "$dataset"
+    # S7 (order = "rand") is not run: since 2.0.0 the random order needs a seed
+    # and shuffles differently on every training set, so the S7 of the second
+    # execution, with the seed 173 fixed in the code, cannot be reproduced (R4)
     run S8 XBA2DE '{"weightless":true}' "$dataset"
 done
 echo "$(date '+%F %T') done"

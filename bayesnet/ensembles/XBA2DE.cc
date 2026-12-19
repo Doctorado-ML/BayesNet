@@ -105,7 +105,8 @@ void XBA2DE::trainModel(const torch::Tensor &weights, const Smoothing& smoothing
     // validation error is not decreasing
     // run out of features
     bool ascending = order_algorithm == Orders.ASC;
-    std::mt19937 g{173};
+    // The seed of order = "rand": the hyperparameter seed and the fingerprint of the data
+    auto g = orderGenerator();
     std::vector<std::pair<int, int>> pairSelection;
     // Working-memory budget. 0 means unlimited, and then none of the accounting
     // below has any effect: the ensemble behaves exactly as it did before.

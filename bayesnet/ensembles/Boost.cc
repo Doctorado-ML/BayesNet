@@ -3,6 +3,9 @@
 // SPDX-FileType: SOURCE
 // SPDX-License-Identifier: MIT
 // ***************************************************************
+#include <iomanip>
+#include <sstream>
+#include "bayesnet/utils/Fingerprint.h"
 #include "Boost.h"
 #include "bayesnet/feature_selection/CFS.h"
 #include "bayesnet/feature_selection/FCBF.h"
@@ -14,20 +17,48 @@ namespace bayesnet {
     {
         validHyperparameters = { "alpha_block", "order",        "convergence",    "convergence_best", "bisection",
                                 "threshold",   "maxTolerance", "predict_voting", "select_features",  "block_update", "weightless",
-                                "adaboost", "weight_update" };
+                                "adaboost", "weight_update", "seed" };
     }
     void Boost::setHyperparameters(const nlohmann::json& hyperparameters_)
     {
         auto hyperparameters = hyperparameters_;
+        // The order and its seed go together: order = "rand" needs a seed, and
+        // a seed with another order would have no effect, so both are errors.
+        // Nothing is changed until the pair is known to be valid.
+        std::string newOrder = order_algorithm;
+        bool newSeedGiven = seedGiven;
+        uint64_t newSeed = seed;
         if (hyperparameters.contains("order")) {
             std::vector<std::string> algos = { Orders.ASC, Orders.DESC, Orders.RAND };
-            order_algorithm = hyperparameters["order"];
-            if (std::find(algos.begin(), algos.end(), order_algorithm) == algos.end()) {
+            if (!hyperparameters["order"].is_string()
+                || std::find(algos.begin(), algos.end(), hyperparameters["order"].get<std::string>()) == algos.end()) {
                 throw std::invalid_argument("Invalid order algorithm, valid values [" + Orders.ASC + ", " + Orders.DESC +
                     ", " + Orders.RAND + "]");
             }
+            newOrder = hyperparameters["order"].get<std::string>();
+            // To leave "rand" is to leave its seed
+            if (newOrder != Orders.RAND) newSeedGiven = false;
             hyperparameters.erase("order");
         }
+        if (hyperparameters.contains("seed")) {
+            const auto& value = hyperparameters["seed"];
+            if (!value.is_number_integer() || (value.is_number_unsigned() ? false : value.get<int64_t>() < 0)) {
+                throw std::invalid_argument("Invalid seed: " + value.dump() + ". It must be an integer, 0 or greater");
+            }
+            if (newOrder != Orders.RAND) {
+                throw std::invalid_argument("The hyperparameter seed is only for order = " + Orders.RAND + ": with order = " + newOrder
+                    + " it would have no effect");
+            }
+            newSeed = value.get<uint64_t>();
+            newSeedGiven = true;
+            hyperparameters.erase("seed");
+        }
+        if (newOrder == Orders.RAND && !newSeedGiven) {
+            throw std::invalid_argument("order = " + Orders.RAND + " needs the hyperparameter seed: an integer, 0 or greater");
+        }
+        order_algorithm = newOrder;
+        seedGiven = newSeedGiven;
+        seed = newSeed;
         if (hyperparameters.contains("adaboost")) {
             std::vector<std::string> variants = { AdaBoostVariants.M1, AdaBoostVariants.SAMME };
             adaboost = hyperparameters["adaboost"];
@@ -138,6 +169,20 @@ namespace bayesnet {
         significanceModels.clear();
         n_models = 0;
         rejectedModels = 0;
+        // The notes and the status are those of this fit: a second fit does not
+        // add its notes to the ones of the first
+        notes.clear();
+        status = NORMAL;
+        if (order_algorithm == Orders.RAND) {
+            // Before the validation split: the fingerprint is that of the data
+            // that fit received
+            const uint64_t fingerprintOfData = fingerprint(dataset);
+            randomOrderSeed_ = randomOrderSeed(seed, fingerprintOfData);
+            std::ostringstream note;
+            note << "Random order: seed " << seed << ", fingerprint of the training data " << std::hex << std::setw(16) << std::setfill('0')
+                << fingerprintOfData << std::dec << ", shuffled with " << randomOrderSeed_;
+            notes.push_back(note.str());
+        }
         // Prepare the validation dataset
         auto y_ = dataset.index({ -1, "..." });
         if (convergence) {
