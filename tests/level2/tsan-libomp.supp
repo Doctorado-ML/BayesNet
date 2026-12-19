@@ -1,0 +1,9 @@
+# Suppressions of ThreadSanitizer for the WareWulf cluster (job_sanitizers.sh).
+#
+# The libtorch of conda brings the OpenMP runtime of LLVM (libomp), which is
+# not built for ThreadSanitizer: the sanitizer does not see its locks and
+# reports data races inside the runtime (__kmp_reap_team, ___kmp_allocate_align)
+# as soon as two threads of BayesNet use libtorch. They are not races of
+# BayesNet. With the libtorch of Conan Center, which uses libgomp, none appears.
+called_from_lib:libomp.so
+race:libomp.so
