@@ -565,9 +565,22 @@ TEST_CASE("Oracle: the engines of 1.5.1 with the ORIGINAL smoothing", "[Oracle]"
             requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
         }
     }
-    SECTION("XA2DE is the mean of the posteriors of every SP2DE")
+    SECTION("XA2DE is the sum of the joints of every SP2DE")
     {
         bayesnet::XA2DE clf;
+        clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, smoothing);
+        auto X_test = columns(fold.X_test, fold.cardinality.size());
+        auto proba = clf.predict_proba(X_test);
+        AnDE oracle(2, Aggregation::JOINT, Estimate::ADDITIVE, 1.0, 0);
+        oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+        for (size_t i = 0; i < fold.X_test.size(); ++i) {
+            requireDistribution(proba[i], oracle.posterior(fold.X_test[i]), WEKA);
+        }
+    }
+    SECTION("XA2DE with the posterior aggregation is the mean of the posteriors of every SP2DE")
+    {
+        bayesnet::XA2DE clf;
+        clf.setHyperparameters({ {"aggregation", "posterior"} });
         clf.fit(data.X_train, data.y_train, data.features, data.className, data.states, smoothing);
         auto X_test = columns(fold.X_test, fold.cardinality.size());
         auto proba = clf.predict_proba(X_test);
@@ -1301,11 +1314,26 @@ TEST_CASE("Xaode: the frequency limit", "[Oracle][XA1DE]")
 
 // ---------------------------------------------------------------------
 // The engine of XA2DE on integer counts (Xa2de): a table per triple of
-// features, tables of logarithms indexed by the count, and the mean of the
-// posteriors of the pairs, as 1.5.1
+// features and tables of logarithms indexed by the count. It adds up the
+// joints of the pairs, as Webb, or averages their posteriors, as 1.5.1
 // ---------------------------------------------------------------------
 namespace {
+    const auto JOINT = bayesnet::Xa2de::Aggregation::JOINT;
+    const auto POSTERIOR = bayesnet::Xa2de::Aggregation::POSTERIOR;
+    // The engine with the mean of the posteriors of the pairs, as 1.5.1
     bayesnet::Xa2de fitted_a2de(const std::vector<Instance>& X, const std::vector<int>& y, const std::vector<int>& cardinality, int numClasses,
+        const bayesnet::Smoothing& smoothing, bayesnet::Xa2de::Aggregation aggregation = POSTERIOR)
+    {
+        auto data = library_data(X, y, {}, cardinality, numClasses);
+        auto X_train = columns(X, cardinality.size());
+        auto y_train = y;
+        bayesnet::Xa2de a2de;
+        a2de.setAggregation(aggregation);
+        a2de.fit(X_train, y_train, data.features, data.className, data.states, smoothing);
+        return a2de;
+    }
+    // The engine as it comes: the sum of the joints of the pairs, as Webb
+    bayesnet::Xa2de fitted_webb(const std::vector<Instance>& X, const std::vector<int>& y, const std::vector<int>& cardinality, int numClasses,
         const bayesnet::Smoothing& smoothing)
     {
         auto data = library_data(X, y, {}, cardinality, numClasses);
@@ -1498,6 +1526,7 @@ TEST_CASE("Xa2de: properties of the algorithm", "[Oracle][XA2DE]")
         auto X_train = columns(fold.X_train, fold.cardinality.size());
         auto y_train = fold.y_train;
         bayesnet::Xa2de again;
+        again.setAggregation(POSTERIOR);
         again.fit(X_other, y_other, otherData.features, otherData.className, otherData.states, smoothing);
         again.fit(X_train, y_train, data.features, data.className, data.states, smoothing);
         for (const auto& x : fold.X_test) REQUIRE(again.predict_proba(x) == a2de.predict_proba(x));
@@ -1532,6 +1561,146 @@ TEST_CASE("Xa2de with many features and joints out of the range of a double", "[
         auto p = a2de.predict_proba(x);
         requireProbabilities(p);
         requireDistribution(p, old.predict_proba(x), WEKA);
+    }
+}
+
+// ---------------------------------------------------------------------
+// Aggregation of Webb: the sum of the joints of the pairs, normalized once
+// ---------------------------------------------------------------------
+TEST_CASE("Xa2de adds up the joints unless it is told otherwise", "[Oracle][XA2DE]")
+{
+    bayesnet::Xa2de a2de;
+    REQUIRE(a2de.aggregation() == JOINT);
+    a2de.setAggregation(POSTERIOR);
+    REQUIRE(a2de.aggregation() == POSTERIOR);
+}
+TEST_CASE("Xa2de is the sum of the joints of every SP2DE", "[Oracle][XA2DE]")
+{
+    std::string dataset = GENERATE("iris", "glass", "ecoli", "diabetes", "heart-statlog", "liver-disorders");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::additive(0.5), bayesnet::Smoothing::mEstimate(),
+        bayesnet::Smoothing::mEstimate(3.0));
+    auto fold = load_fold(dataset);
+    INFO(dataset << " " << smoothing.toString());
+    auto a2de = fitted_webb(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    AnDE oracle(2, Aggregation::JOINT, smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE, smoothing.value(), 0);
+    oracle.fit(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses);
+    for (const auto& x : fold.X_test) {
+        auto p = a2de.predict_proba(x);
+        requireProbabilities(p);
+        requireDistribution(p, oracle.posterior(x), WEKA);
+        REQUIRE(a2de.predict(x) == ande_oracle::argmax(p));
+    }
+}
+TEST_CASE("Xa2de: the aggregation is chosen when predicting", "[Oracle][XA2DE]")
+{
+    // The same fitted engine gives one answer or the other: nothing of the
+    // fit depends on the aggregation
+    std::string dataset = GENERATE("glass", "diabetes");
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::mEstimate());
+    auto fold = load_fold(dataset);
+    auto a2de = fitted_webb(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    auto posterior = fitted_a2de(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    auto joint = fitted_webb(fold.X_train, fold.y_train, fold.cardinality, fold.numClasses, smoothing);
+    int different = 0;
+    for (const auto& x : fold.X_test) {
+        if (a2de.predict_proba(x) != posterior.predict_proba(x)) different++;
+    }
+    // They are two algorithms
+    REQUIRE(different > 0);
+    a2de.setAggregation(POSTERIOR);
+    for (const auto& x : fold.X_test) REQUIRE(a2de.predict_proba(x) == posterior.predict_proba(x));
+    a2de.setAggregation(JOINT);
+    for (const auto& x : fold.X_test) REQUIRE(a2de.predict_proba(x) == joint.predict_proba(x));
+}
+TEST_CASE("Xa2de with the sum of joints: by hand and border cases", "[Oracle][XA2DE]")
+{
+    const auto m1 = bayesnet::Smoothing::mEstimate();
+    SECTION("With two features A2DE is its only SP2DE")
+    {
+        // A single pair: both aggregations are its posterior
+        auto a2de = fitted_webb(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, m1);
+        requireDistribution(a2de.predict_proba({ 0, 1 }), { 17.0 / 18, 1.0 / 18 }, HAND);
+        requireDistribution(a2de.predict_proba({ 0, 3 }), { 0.5, 0.5 }, HAND);
+        auto additive = fitted_webb(HAND_X, HAND_Y, HAND_CARDINALITY, HAND_CLASSES, bayesnet::Smoothing::additive());
+        requireDistribution(additive.predict_proba({ 0, 1 }), { 80.0 / 113, 33.0 / 113 }, HAND);
+    }
+    SECTION("Three features, by hand")
+    {
+        // The case of "Xa2de: by hand and border cases". x = (0, 1, 0), m = 1:
+        //   pair (x0,x1)  joint 17/128 = 153/1152     1/192 = 6/1152
+        //   pair (x0,x2)  joint 85/576 = 170/1152     1/192 = 6/1152
+        //   pair (x1,x2)  joint 11/64  = 198/1152     1/192 = 6/1152
+        //   sum                          521/1152              18/1152
+        const std::vector<Instance> X = { {0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {1, 2, 1}, {0, 2, 1} };
+        auto a2de = fitted_webb(X, HAND_Y, { 2, 4, 2 }, 2, m1);
+        requireDistribution(a2de.predict_proba({ 0, 1, 0 }), { 521.0 / 539, 18.0 / 539 }, HAND);
+        // The mean of the posteriors is another number
+        auto posterior = fitted_a2de(X, HAND_Y, { 2, 4, 2 }, 2, m1);
+        REQUIRE(std::abs(posterior.predict_proba({ 0, 1, 0 })[0] - 521.0 / 539) > 1e-4);
+    }
+    SECTION("A feature with a single state, a fold without a class and no smoothing")
+    {
+        const std::vector<Instance> X = { {0, 0, 0}, {0, 0, 1}, {1, 0, 1}, {1, 0, 2}, {0, 0, 2} };
+        const std::vector<int> cardinality = { 2, 1, 3 };
+        for (const auto& smoothing : { bayesnet::Smoothing::additive(), m1 }) {
+            INFO(smoothing.toString());
+            // Three classes are declared and the last one has no instance
+            auto a2de = fitted_webb(X, HAND_Y, cardinality, 3, smoothing);
+            AnDE oracle(2, Aggregation::JOINT, smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE, smoothing.value(), 0);
+            oracle.fit(X, HAND_Y, cardinality, 3);
+            for (const Instance& x : std::vector<Instance>{ {0, 0, 1}, {1, 0, 0}, {1, 0, 2}, {0, 0, 0} }) {
+                auto p = a2de.predict_proba(x);
+                requireProbabilities(p);
+                requireDistribution(p, oracle.posterior(x), HAND);
+            }
+        }
+        // Without smoothing: a pair that gives 0 to every class adds nothing,
+        // and the classes that no pair has seen with x get 0
+        auto unsmoothed = fitted_webb(X, HAND_Y, cardinality, 3, bayesnet::Smoothing::none());
+        for (const Instance& x : std::vector<Instance>{ {0, 0, 1}, {1, 0, 2}, {0, 0, 0} }) {
+            auto p = unsmoothed.predict_proba(x);
+            requireProbabilities(p);
+            REQUIRE(p[2] == 0.0);
+        }
+        // An instance that no pair has seen: the uniform distribution
+        requireDistribution(unsmoothed.predict_proba({ 1, 0, 0 }), { 1.0 / 3, 1.0 / 3, 1.0 / 3 }, HAND);
+    }
+    SECTION("One feature has no pairs: the uniform distribution")
+    {
+        const std::vector<Instance> X = { {0}, {1}, {1}, {0}, {1} };
+        auto a2de = fitted_webb(X, HAND_Y, { 2 }, 2, m1);
+        requireDistribution(a2de.predict_proba({ 1 }), { 0.5, 0.5 }, HAND);
+    }
+}
+TEST_CASE("Xa2de with the sum of joints: joints out of the range of a double", "[Oracle][XA2DE]")
+{
+    // The case of "Xa2de with many features...": the joint of every SP2DE is
+    // far below the smallest double, and adding them up as they are would give
+    // 0 to every class
+    const int n = 40, card = 12, classes = 3, m = 600;
+    unsigned state = 2026;
+    auto next = [&state]() {
+        state = state * 1664525u + 1013904223u;
+        return state >> 16;
+    };
+    std::vector<Instance> X(m, Instance(n));
+    std::vector<int> y(m);
+    for (int i = 0; i < m; ++i) {
+        y[i] = i % classes;
+        for (int f = 0; f < n; ++f) X[i][f] = next() % card;
+    }
+    const std::vector<int> cardinality(n, card);
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(1e-30), bayesnet::Smoothing::mEstimate(1e-28));
+    INFO(smoothing.toString());
+    auto a2de = fitted_webb(X, y, cardinality, classes, smoothing);
+    AnDE oracle(2, Aggregation::JOINT, smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE, smoothing.value(), 0);
+    oracle.fit(X, y, cardinality, classes);
+    for (int i = 0; i < 4; ++i) {
+        Instance x(n);
+        for (int f = 0; f < n; ++f) x[f] = next() % card;
+        auto p = a2de.predict_proba(x);
+        requireProbabilities(p);
+        requireDistribution(p, oracle.posterior(x), WEKA);
     }
 }
 

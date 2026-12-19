@@ -93,6 +93,10 @@ make golden    # GOLDEN_GENERATE=1 ./TestBayesNet "[Golden]"
 
 **Only when a change of behaviour is intended**, in a commit of its own that explains the change. During the 2.0.0 development that explanation is a row of the register of intended numerical changes of the development plan; any other difference is a defect. No pull request is merged with the net in red.
 
+### Values of 1.5.1 that are kept
+
+`tests/data/golden/v151_XA2DE.json` holds the values that `XA2DE` gave in 1.5.1, as `golden_XA2DE.json` had them before `XA2DE` began to add up joints (line R2 of the register). `XA2DE` with `aggregation: "posterior"` has to go on giving them. `make golden` does not write that file.
+
 ## Reference of the AnDE family (`[Oracle]`, `TestAnDEOracle.cc`)
 
 `AnDEOracle.h` is the definition of SPODE, SP2DE, AODE and A2DE (Webb et al. 2005, 2012) written without any optimization: one model per set of superparents, counts in maps, a loop over the models to predict. It is for the tests only and shares no code with the engines of the library. It has both estimates (`ADDITIVE` and `M_ESTIMATE`, with every pseudocount in instances and scaled by the sum of the weights over the number of instances), both aggregations (sum of joints, as Webb, and mean of posteriors, as BayesNet 1.5.1), weights, and the frequency limit of Weka with its fall back (A2DE to AODE to naive Bayes). It is a port of `referencia/ande.py` of the BoostA2DE experiment audit.

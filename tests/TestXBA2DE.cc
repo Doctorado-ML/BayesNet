@@ -293,7 +293,10 @@ TEST_CASE("Weightless keeps the other exit conditions", "[XBA2DE]")
     all.setHyperparameters({ {"weightless", true}, {"convergence", false} });
     all.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
     REQUIRE(all.get_n_models() == 36);
+    // The ensemble averages the posteriors of its models, as XA2DE did in
+    // 1.5.1 and does with aggregation = "posterior"
     auto a2de = bayesnet::XA2DE();
+    a2de.setHyperparameters({ {"aggregation", "posterior"} });
     a2de.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
     REQUIRE(all.getNumberOfStates() == a2de.getNumberOfStates());
     REQUIRE(all.score(raw.Xt, raw.yt) == Catch::Approx(a2de.score(raw.Xt, raw.yt)).epsilon(raw.epsilon));
