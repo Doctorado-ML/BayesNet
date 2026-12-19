@@ -11,6 +11,24 @@ build_Debug/tests/TestBayesNet "[Models]"   # one category
 
 Categories: `[A2DE] [BoostA2DE] [BoostAODE] [XSPODE] [XSPnDE] [XBAODE] [XBA2DE] [XA1DE] [XA2DE] [Classifier] [Ensemble] [FeatureSelection] [Metrics] [Models] [Modules] [Network] [Node] [MST] [Threads] [Golden] [Oracle] [Smoothing] [Refit] [Counts]`.
 
+## Sanitizers
+
+```bash
+make test-asan                    # AddressSanitizer and UndefinedBehaviorSanitizer, in build_Asan
+make test-tsan                    # ThreadSanitizer, in build_Tsan
+make test-tsan opt="[Counts]"     # one category
+```
+
+Each target configures its build the first time (`ENABLE_SANITIZERS` and `ENABLE_TSAN` of CMake, which cannot be combined). Only the code of the library and of the tests is instrumented; libtorch and the other dependencies are the binaries of the Conan cache.
+
+They need the sanitizer runtimes of the compiler. With GCC on Fedora and RHEL they are packages of their own, and without them the tests do not link (`cannot find /usr/lib64/libtsan.so`):
+
+```bash
+sudo dnf install libasan libubsan libtsan
+```
+
+On Debian and Ubuntu they are installed with `g++`; on macOS they come with Apple clang, where LeakSanitizer does not exist and `make test-asan` runs with `detect_leaks=0`.
+
 ## Golden regression net (`[Golden]`, `TestGolden.cc`)
 
 The net answers one question: **has anything changed since BayesNet 1.5.1?** It does not say that a value is right. Whether a value is right is the job of the other tests and of the independent oracles (hand computed cases, brute force, Weka).

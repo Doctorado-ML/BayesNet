@@ -32,6 +32,11 @@ make buildr
 # Run tests
 make test
 
+# Run tests with sanitizers, each in a build of its own. With GCC on Fedora
+# they need the packages libasan, libubsan and libtsan
+make test-asan      # ASan and UBSan (build_Asan)
+make test-tsan      # ThreadSanitizer (build_Tsan)
+
 # Generate coverage report (instrumented build in build_Coverage)
 make coverage
 make viewcoverage
