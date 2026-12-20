@@ -155,7 +155,7 @@ With Conan:
 ```txt
 # conanfile.txt
 [requires]
-bayesnet/1.5.1
+bayesnet/2.0.0
 
 [generators]
 CMakeDeps

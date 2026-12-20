@@ -1874,6 +1874,43 @@ TEST_CASE("Xa2de with a frequency limit is the A2DE of the reference", "[Oracle]
     }
 }
 
+TEST_CASE("Xa2de with counts of 32 bits predicts as the reference", "[Oracle][XA2DE]")
+{
+    // Over 65,535 training instances the counts are kept in 32 bits and the
+    // prediction reads them from another table: 70,000 instances of three
+    // features, against the brute force reference
+    const int n = 3, card = 3, classes = 2, m = 70000;
+    unsigned state = 7;
+    auto next = [&state]() {
+        state = state * 1664525u + 1013904223u;
+        return state >> 16;
+    };
+    std::vector<Instance> X(m, Instance(n));
+    std::vector<int> y(m);
+    for (int i = 0; i < m; ++i) {
+        for (int f = 0; f < n; ++f) X[i][f] = next() % card;
+        // The class depends on the features, with noise
+        y[i] = (X[i][0] + X[i][1] + (next() % 4 == 0 ? 1 : 0)) % classes;
+    }
+    const std::vector<int> cardinality(n, card);
+    auto smoothing = GENERATE(bayesnet::Smoothing::additive(), bayesnet::Smoothing::mEstimate());
+    INFO(smoothing.toString());
+    auto a2de = fitted_webb(X, y, cardinality, classes, smoothing);
+    REQUIRE(a2de.counts().wide());
+    AnDE oracle(2, Aggregation::JOINT, smoothing.jointRoot() ? Estimate::M_ESTIMATE : Estimate::ADDITIVE, smoothing.value(), 0);
+    oracle.fit(X, y, cardinality, classes);
+    for (int a = 0; a < card; ++a) {
+        for (int b = 0; b < card; ++b) {
+            for (int c = 0; c < card; ++c) {
+                const Instance x = { a, b, c };
+                auto p = a2de.predict_proba(x);
+                requireProbabilities(p);
+                requireDistribution(p, oracle.posterior(x), WEKA);
+            }
+        }
+    }
+}
+
 // Not a test: writes the folds that tests/weka/generate.sh gives to Weka. It is
 // hidden, so it only runs when asked for by name, with the folder in
 // WEKA_DUMP_DIR.
