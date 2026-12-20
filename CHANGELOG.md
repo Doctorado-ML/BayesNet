@@ -129,6 +129,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Build
 
+- **The Conan option `enable_coverage` did nothing.** `conanfile.py` passed it to CMake as `CODE_COVERAGE`, a variable that nothing reads; the option of `CMakeLists.txt` is `ENABLE_COVERAGE`. It now sets that one (step 7.2 of the 2.0.0 development). `make coverage` did not depend on it: it passes `-DENABLE_COVERAGE=ON` itself. Packaging only: the library is unchanged.
 - `make conan-upload` uploads `bayesnet/<version>` to the Cimmeria remote, as in mdlp, folding, ArffFiles and PyClassifiers. The README already listed the target, but the Makefile did not have it. Development tooling only: the library and the recipe revision do not change.
 
 ## [1.5.1] - 2026-11-28
