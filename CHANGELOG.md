@@ -139,6 +139,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Build
 
+- **`make coverage`, `make test-asan` and `make test-tsan` set their build folder up again when it is no longer valid.** They only did it when the folder did not exist, so a folder left from before a change of the dependencies was reused with the configuration that Conan had written then, and the build failed to configure (`Library 'torch' not found in package`). The folder is now set up again if `conanfile.py` is newer than the toolchain that Conan wrote in it; otherwise it is reused and only what changed is compiled. Development tooling only.
 - **The Conan option `enable_coverage` did nothing.** `conanfile.py` passed it to CMake as `CODE_COVERAGE`, a variable that nothing reads; the option of `CMakeLists.txt` is `ENABLE_COVERAGE`. It now sets that one (step 7.2 of the 2.0.0 development). `make coverage` did not depend on it: it passes `-DENABLE_COVERAGE=ON` itself. Packaging only: the library is unchanged.
 - `make conan-upload` uploads `bayesnet/<version>` to the Cimmeria remote, as in mdlp, folding, ArffFiles and PyClassifiers. The README already listed the target, but the Makefile did not have it. Development tooling only: the library and the recipe revision do not change.
 
