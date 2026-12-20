@@ -1,0 +1,365 @@
+== tests/level2/job_a2de.sh, tres variantes: trabajos 312626 (posterior, n008), 312627 (webb, n009) y 312628 (default, n010) de Slurm, WareWulf, 56 CPU y 115000 MB cada uno ==
+-- posterior
+cat: .git/HEAD: No such file or directory
+2026-12-19 21:57:47 node n008 job 312626 cpus 56; x86_64-conda-linux-gnu-c++ (conda-forge gcc 14.3.0-2) 14.3.0; commit 
+OK: build_Level2/protocol build_Level2/memory
+2026-12-19 21:59:32 start S2 cardiotocography (8 folds at once)
+2026-12-19 21:59:34 end S2 cardiotocography (8 folds at once) VmHWM: 8 kB
+2026-12-19 21:59:34 start S2 connect-4 (8 folds at once)
+2026-12-19 21:59:38 end S2 connect-4 (8 folds at once) VmHWM: 651812 kB
+2026-12-19 21:59:38 start S2 dota2 (8 folds at once)
+2026-12-19 22:03:09 end S2 dota2 (8 folds at once) VmHWM: 2260616 kB
+2026-12-19 22:03:09 start S2 first-order-theorem-proving (8 folds at once)
+2026-12-19 22:03:13 end S2 first-order-theorem-proving (8 folds at once) VmHWM: 827028 kB
+2026-12-19 22:03:13 start S2 gesture-phase (8 folds at once)
+2026-12-19 22:03:15 end S2 gesture-phase (8 folds at once) VmHWM: 1380 kB
+2026-12-19 22:03:15 start S2 hill-valley (8 folds at once)
+2026-12-19 22:03:19 end S2 hill-valley (8 folds at once) VmHWM: 1275364 kB
+2026-12-19 22:03:19 start S2 jannis (8 folds at once)
+2026-12-19 22:03:45 end S2 jannis (8 folds at once) VmHWM: 4996728 kB
+2026-12-19 22:03:45 start S2 jasmine (8 folds at once)
+2026-12-19 22:03:51 end S2 jasmine (8 folds at once) VmHWM: 404324 kB
+2026-12-19 22:03:51 start S2 kr-vs-kp (8 folds at once)
+2026-12-19 22:03:53 end S2 kr-vs-kp (8 folds at once) VmHWM: 1164 kB
+2026-12-19 22:03:53 start S2 meta_stream_intervals (8 folds at once)
+2026-12-19 22:04:47 end S2 meta_stream_intervals (8 folds at once) VmHWM: 8077316 kB
+2026-12-19 22:04:47 start S2 miniboone (8 folds at once)
+2026-12-19 22:05:13 end S2 miniboone (8 folds at once) VmHWM: 2836996 kB
+2026-12-19 22:05:13 start S2 naticusdroid (8 folds at once)
+2026-12-19 22:05:17 end S2 naticusdroid (8 folds at once) VmHWM: 262616 kB
+2026-12-19 22:05:17 start S2 nomao (8 folds at once)
+2026-12-19 22:06:22 end S2 nomao (8 folds at once) VmHWM: 1396976 kB
+2026-12-19 22:06:22 start S2 optdigits (8 folds at once)
+2026-12-19 22:06:28 end S2 optdigits (8 folds at once) VmHWM: 1136008 kB
+2026-12-19 22:06:28 start S2 otto (8 folds at once)
+2026-12-19 22:08:14 end S2 otto (8 folds at once) VmHWM: 1416336 kB
+2026-12-19 22:08:14 start S2 phishing-websites (8 folds at once)
+2026-12-19 22:08:16 end S2 phishing-websites (8 folds at once) VmHWM: 488 kB
+2026-12-19 22:08:16 start S2 qsar-biodeg (8 folds at once)
+2026-12-19 22:08:18 end S2 qsar-biodeg (8 folds at once) VmHWM: 1192 kB
+2026-12-19 22:08:18 start S2 satimage (8 folds at once)
+2026-12-19 22:08:20 end S2 satimage (8 folds at once) VmHWM: 1232 kB
+2026-12-19 22:08:20 start S2 semeion (8 folds at once)
+2026-12-19 22:09:47 end S2 semeion (8 folds at once) VmHWM: 4066108 kB
+2026-12-19 22:09:47 start S2 spambase (8 folds at once)
+2026-12-19 22:09:49 end S2 spambase (8 folds at once) VmHWM: 304 kB
+2026-12-19 22:09:49 start S2 splice (8 folds at once)
+2026-12-19 22:09:51 end S2 splice (8 folds at once) VmHWM: 1380 kB
+2026-12-19 22:09:51 start S2 steel-plates-fault (8 folds at once)
+2026-12-19 22:09:53 end S2 steel-plates-fault (8 folds at once) VmHWM: 1240 kB
+2026-12-19 22:09:53 start S2 texture (8 folds at once)
+2026-12-19 22:09:55 end S2 texture (8 folds at once) VmHWM: 1348 kB
+2026-12-19 22:09:55 start S2 waveform-5000 (8 folds at once)
+2026-12-19 22:09:57 end S2 waveform-5000 (8 folds at once) VmHWM: 1204 kB
+2026-12-19 22:09:57 start S2 musk (8 folds at once)
+2026-12-19 22:10:40 end S2 musk (8 folds at once) VmHWM: 14626296 kB
+2026-12-19 22:10:40 start S2 bioresponse (8 folds at once)
+2026-12-19 22:16:42 end S2 bioresponse (8 folds at once) VmHWM: 16705012 kB
+2026-12-19 22:16:42 start S2 dna (8 folds at once)
+2026-12-19 22:16:57 end S2 dna (8 folds at once) VmHWM: 655512 kB
+2026-12-19 22:16:57 start S2 mfeat-karhunen (8 folds at once)
+2026-12-19 22:17:01 end S2 mfeat-karhunen (8 folds at once) VmHWM: 2466232 kB
+2026-12-19 22:17:01 start S2 gas-drift (4 folds at once)
+2026-12-19 22:18:13 end S2 gas-drift (4 folds at once) VmHWM: 12146572 kB
+2026-12-19 22:18:13 start S2 madeline (4 folds at once)
+2026-12-19 22:19:27 end S2 madeline (4 folds at once) VmHWM: 15458260 kB
+2026-12-19 22:19:27 start S2 scene (4 folds at once)
+2026-12-19 22:21:18 end S2 scene (4 folds at once) VmHWM: 23330200 kB
+2026-12-19 22:21:18 start S2 volkert (4 folds at once)
+2026-12-19 22:36:42 end S2 volkert (4 folds at once) VmHWM: 28444156 kB
+2026-12-19 22:36:42 start S2 philippine (2 folds at once)
+2026-12-19 22:40:43 end S2 philippine (2 folds at once) VmHWM: 19605636 kB
+2026-12-19 22:40:43 start S2 mfeat-factors (2 folds at once)
+2026-12-19 22:42:04 end S2 mfeat-factors (2 folds at once) VmHWM: 22588584 kB
+2026-12-19 22:42:04 start S2 cnae-9 (2 folds at once)
+2026-12-19 23:24:56 end S2 cnae-9 (2 folds at once) VmHWM: 29647260 kB
+2026-12-19 23:24:56 start S2 indian-pines (2 folds at once)
+2026-12-19 23:29:45 end S2 indian-pines (2 folds at once) VmHWM: 28623768 kB
+2026-12-19 23:29:45 start S2 usps (1 folds at once)
+2026-12-19 23:39:15 end S2 usps (1 folds at once) VmHWM: 23963824 kB
+2026-12-19 23:39:15 start S2 madelon (1 folds at once)
+2026-12-19 23:48:24 end S2 madelon (1 folds at once) VmHWM: 27317408 kB
+2026-12-19 23:48:24 done
+-- webb
+cat: .git/HEAD: No such file or directory
+2026-12-19 21:57:47 node n009 job 312627 cpus 56; x86_64-conda-linux-gnu-c++ (conda-forge gcc 14.3.0-2) 14.3.0; commit 
+OK: build_Level2/protocol build_Level2/memory
+2026-12-19 21:59:41 start S2 cardiotocography (8 folds at once)
+2026-12-19 21:59:43 end S2 cardiotocography (8 folds at once) VmHWM: 8 kB
+2026-12-19 21:59:43 start S2 connect-4 (8 folds at once)
+2026-12-19 21:59:47 end S2 connect-4 (8 folds at once) VmHWM: 631388 kB
+2026-12-19 21:59:47 start S2 dota2 (8 folds at once)
+2026-12-19 22:03:35 end S2 dota2 (8 folds at once) VmHWM: 2238268 kB
+2026-12-19 22:03:35 start S2 first-order-theorem-proving (8 folds at once)
+2026-12-19 22:03:39 end S2 first-order-theorem-proving (8 folds at once) VmHWM: 836496 kB
+2026-12-19 22:03:39 start S2 gesture-phase (8 folds at once)
+2026-12-19 22:03:41 end S2 gesture-phase (8 folds at once) VmHWM: 1248 kB
+2026-12-19 22:03:41 start S2 hill-valley (8 folds at once)
+2026-12-19 22:03:45 end S2 hill-valley (8 folds at once) VmHWM: 1274148 kB
+2026-12-19 22:03:45 start S2 jannis (8 folds at once)
+2026-12-19 22:04:11 end S2 jannis (8 folds at once) VmHWM: 5033416 kB
+2026-12-19 22:04:11 start S2 jasmine (8 folds at once)
+2026-12-19 22:04:17 end S2 jasmine (8 folds at once) VmHWM: 404648 kB
+2026-12-19 22:04:17 start S2 kr-vs-kp (8 folds at once)
+2026-12-19 22:04:19 end S2 kr-vs-kp (8 folds at once) VmHWM: 1448 kB
+2026-12-19 22:04:19 start S2 meta_stream_intervals (8 folds at once)
+2026-12-19 22:05:17 end S2 meta_stream_intervals (8 folds at once) VmHWM: 8080980 kB
+2026-12-19 22:05:17 start S2 miniboone (8 folds at once)
+2026-12-19 22:05:46 end S2 miniboone (8 folds at once) VmHWM: 2900524 kB
+2026-12-19 22:05:46 start S2 naticusdroid (8 folds at once)
+2026-12-19 22:05:50 end S2 naticusdroid (8 folds at once) VmHWM: 264788 kB
+2026-12-19 22:05:50 start S2 nomao (8 folds at once)
+2026-12-19 22:06:56 end S2 nomao (8 folds at once) VmHWM: 1408412 kB
+2026-12-19 22:06:56 start S2 optdigits (8 folds at once)
+2026-12-19 22:07:02 end S2 optdigits (8 folds at once) VmHWM: 1122200 kB
+2026-12-19 22:07:02 start S2 otto (8 folds at once)
+2026-12-19 22:08:53 end S2 otto (8 folds at once) VmHWM: 1420976 kB
+2026-12-19 22:08:53 start S2 phishing-websites (8 folds at once)
+2026-12-19 22:08:55 end S2 phishing-websites (8 folds at once) VmHWM: 300 kB
+2026-12-19 22:08:55 start S2 qsar-biodeg (8 folds at once)
+2026-12-19 22:08:57 end S2 qsar-biodeg (8 folds at once) VmHWM: 1368 kB
+2026-12-19 22:08:57 start S2 satimage (8 folds at once)
+2026-12-19 22:08:59 end S2 satimage (8 folds at once) VmHWM: 1192 kB
+2026-12-19 22:08:59 start S2 semeion (8 folds at once)
+2026-12-19 22:10:42 end S2 semeion (8 folds at once) VmHWM: 4053220 kB
+2026-12-19 22:10:42 start S2 spambase (8 folds at once)
+2026-12-19 22:10:44 end S2 spambase (8 folds at once) VmHWM: 304 kB
+2026-12-19 22:10:44 start S2 splice (8 folds at once)
+2026-12-19 22:10:46 end S2 splice (8 folds at once) VmHWM: 1316 kB
+2026-12-19 22:10:46 start S2 steel-plates-fault (8 folds at once)
+2026-12-19 22:10:48 end S2 steel-plates-fault (8 folds at once) VmHWM: 1364 kB
+2026-12-19 22:10:48 start S2 texture (8 folds at once)
+2026-12-19 22:10:50 end S2 texture (8 folds at once) VmHWM: 1384 kB
+2026-12-19 22:10:50 start S2 waveform-5000 (8 folds at once)
+2026-12-19 22:10:52 end S2 waveform-5000 (8 folds at once) VmHWM: 1328 kB
+2026-12-19 22:10:52 start S2 musk (8 folds at once)
+2026-12-19 22:11:41 end S2 musk (8 folds at once) VmHWM: 14636560 kB
+2026-12-19 22:11:41 start S2 bioresponse (8 folds at once)
+2026-12-19 22:18:43 end S2 bioresponse (8 folds at once) VmHWM: 16694304 kB
+2026-12-19 22:18:43 start S2 dna (8 folds at once)
+2026-12-19 22:19:01 end S2 dna (8 folds at once) VmHWM: 654464 kB
+2026-12-19 22:19:01 start S2 mfeat-karhunen (8 folds at once)
+2026-12-19 22:19:05 end S2 mfeat-karhunen (8 folds at once) VmHWM: 2460012 kB
+2026-12-19 22:19:05 start S2 gas-drift (4 folds at once)
+2026-12-19 22:20:21 end S2 gas-drift (4 folds at once) VmHWM: 12144116 kB
+2026-12-19 22:20:21 start S2 madeline (4 folds at once)
+2026-12-19 22:21:46 end S2 madeline (4 folds at once) VmHWM: 15446052 kB
+2026-12-19 22:21:46 start S2 scene (4 folds at once)
+2026-12-19 22:23:53 end S2 scene (4 folds at once) VmHWM: 23311364 kB
+2026-12-19 22:23:53 start S2 volkert (4 folds at once)
+2026-12-19 22:39:49 end S2 volkert (4 folds at once) VmHWM: 28448516 kB
+2026-12-19 22:39:49 start S2 philippine (2 folds at once)
+2026-12-19 22:44:11 end S2 philippine (2 folds at once) VmHWM: 19609432 kB
+2026-12-19 22:44:11 start S2 mfeat-factors (2 folds at once)
+2026-12-19 22:45:37 end S2 mfeat-factors (2 folds at once) VmHWM: 22604092 kB
+2026-12-19 22:45:37 start S2 cnae-9 (2 folds at once)
+2026-12-19 23:32:54 end S2 cnae-9 (2 folds at once) VmHWM: 29640756 kB
+2026-12-19 23:32:54 start S2 indian-pines (2 folds at once)
+2026-12-19 23:38:12 end S2 indian-pines (2 folds at once) VmHWM: 28582528 kB
+2026-12-19 23:38:12 start S2 usps (1 folds at once)
+2026-12-19 23:48:08 end S2 usps (1 folds at once) VmHWM: 23982356 kB
+2026-12-19 23:48:08 start S2 madelon (1 folds at once)
+2026-12-19 23:58:01 end S2 madelon (1 folds at once) VmHWM: 27313288 kB
+2026-12-19 23:58:01 done
+-- default
+cat: .git/HEAD: No such file or directory
+2026-12-19 21:57:47 node n010 job 312628 cpus 56; x86_64-conda-linux-gnu-c++ (conda-forge gcc 14.3.0-2) 14.3.0; commit 
+OK: build_Level2/protocol build_Level2/memory
+2026-12-19 22:00:03 start S2 cardiotocography (8 folds at once)
+2026-12-19 22:00:05 end S2 cardiotocography (8 folds at once) VmHWM: 8 kB
+2026-12-19 22:00:05 start S2 connect-4 (8 folds at once)
+2026-12-19 22:00:09 end S2 connect-4 (8 folds at once) VmHWM: 638896 kB
+2026-12-19 22:00:09 start S2 dota2 (8 folds at once)
+2026-12-19 22:04:13 end S2 dota2 (8 folds at once) VmHWM: 2171468 kB
+2026-12-19 22:04:13 start S2 first-order-theorem-proving (8 folds at once)
+2026-12-19 22:04:17 end S2 first-order-theorem-proving (8 folds at once) VmHWM: 824028 kB
+2026-12-19 22:04:17 start S2 gesture-phase (8 folds at once)
+2026-12-19 22:04:19 end S2 gesture-phase (8 folds at once) VmHWM: 1324 kB
+2026-12-19 22:04:19 start S2 hill-valley (8 folds at once)
+2026-12-19 22:04:23 end S2 hill-valley (8 folds at once) VmHWM: 1280920 kB
+2026-12-19 22:04:23 start S2 jannis (8 folds at once)
+2026-12-19 22:04:49 end S2 jannis (8 folds at once) VmHWM: 5026056 kB
+2026-12-19 22:04:49 start S2 jasmine (8 folds at once)
+2026-12-19 22:04:57 end S2 jasmine (8 folds at once) VmHWM: 417608 kB
+2026-12-19 22:04:57 start S2 kr-vs-kp (8 folds at once)
+2026-12-19 22:04:59 end S2 kr-vs-kp (8 folds at once) VmHWM: 1220 kB
+2026-12-19 22:04:59 start S2 meta_stream_intervals (8 folds at once)
+2026-12-19 22:05:56 end S2 meta_stream_intervals (8 folds at once) VmHWM: 8099472 kB
+2026-12-19 22:05:56 start S2 miniboone (8 folds at once)
+2026-12-19 22:06:22 end S2 miniboone (8 folds at once) VmHWM: 2831144 kB
+2026-12-19 22:06:22 start S2 naticusdroid (8 folds at once)
+2026-12-19 22:06:26 end S2 naticusdroid (8 folds at once) VmHWM: 263376 kB
+2026-12-19 22:06:26 start S2 nomao (8 folds at once)
+2026-12-19 22:07:30 end S2 nomao (8 folds at once) VmHWM: 1404896 kB
+2026-12-19 22:07:30 start S2 optdigits (8 folds at once)
+2026-12-19 22:07:36 end S2 optdigits (8 folds at once) VmHWM: 1122136 kB
+2026-12-19 22:07:36 start S2 otto (8 folds at once)
+2026-12-19 22:09:29 end S2 otto (8 folds at once) VmHWM: 1412796 kB
+2026-12-19 22:09:29 start S2 phishing-websites (8 folds at once)
+2026-12-19 22:09:31 end S2 phishing-websites (8 folds at once) VmHWM: 292 kB
+2026-12-19 22:09:31 start S2 qsar-biodeg (8 folds at once)
+2026-12-19 22:09:33 end S2 qsar-biodeg (8 folds at once) VmHWM: 1180 kB
+2026-12-19 22:09:33 start S2 satimage (8 folds at once)
+2026-12-19 22:09:35 end S2 satimage (8 folds at once) VmHWM: 1508 kB
+2026-12-19 22:09:35 start S2 semeion (8 folds at once)
+2026-12-19 22:11:18 end S2 semeion (8 folds at once) VmHWM: 4055552 kB
+2026-12-19 22:11:18 start S2 spambase (8 folds at once)
+2026-12-19 22:11:20 end S2 spambase (8 folds at once) VmHWM: 8 kB
+2026-12-19 22:11:20 start S2 splice (8 folds at once)
+2026-12-19 22:11:22 end S2 splice (8 folds at once) VmHWM: 1344 kB
+2026-12-19 22:11:22 start S2 steel-plates-fault (8 folds at once)
+2026-12-19 22:11:24 end S2 steel-plates-fault (8 folds at once) VmHWM: 1244 kB
+2026-12-19 22:11:24 start S2 texture (8 folds at once)
+2026-12-19 22:11:26 end S2 texture (8 folds at once) VmHWM: 1376 kB
+2026-12-19 22:11:26 start S2 waveform-5000 (8 folds at once)
+2026-12-19 22:11:28 end S2 waveform-5000 (8 folds at once) VmHWM: 1380 kB
+2026-12-19 22:11:28 start S2 musk (8 folds at once)
+2026-12-19 22:12:10 end S2 musk (8 folds at once) VmHWM: 14637636 kB
+2026-12-19 22:12:10 start S2 bioresponse (8 folds at once)
+2026-12-19 22:18:09 end S2 bioresponse (8 folds at once) VmHWM: 16709644 kB
+2026-12-19 22:18:09 start S2 dna (8 folds at once)
+2026-12-19 22:18:26 end S2 dna (8 folds at once) VmHWM: 655472 kB
+2026-12-19 22:18:26 start S2 mfeat-karhunen (8 folds at once)
+2026-12-19 22:18:30 end S2 mfeat-karhunen (8 folds at once) VmHWM: 2469728 kB
+2026-12-19 22:18:30 start S2 gas-drift (4 folds at once)
+2026-12-19 22:19:42 end S2 gas-drift (4 folds at once) VmHWM: 12112708 kB
+2026-12-19 22:19:42 start S2 madeline (4 folds at once)
+2026-12-19 22:20:54 end S2 madeline (4 folds at once) VmHWM: 15428160 kB
+2026-12-19 22:20:54 start S2 scene (4 folds at once)
+2026-12-19 22:22:33 end S2 scene (4 folds at once) VmHWM: 23321728 kB
+2026-12-19 22:22:33 start S2 volkert (4 folds at once)
+2026-12-19 22:37:49 end S2 volkert (4 folds at once) VmHWM: 28455560 kB
+2026-12-19 22:37:49 start S2 philippine (2 folds at once)
+2026-12-19 22:41:43 end S2 philippine (2 folds at once) VmHWM: 19612824 kB
+2026-12-19 22:41:43 start S2 mfeat-factors (2 folds at once)
+2026-12-19 22:43:03 end S2 mfeat-factors (2 folds at once) VmHWM: 22595296 kB
+2026-12-19 22:43:03 start S2 cnae-9 (2 folds at once)
+2026-12-19 23:24:51 end S2 cnae-9 (2 folds at once) VmHWM: 29664100 kB
+2026-12-19 23:24:51 start S2 indian-pines (2 folds at once)
+2026-12-19 23:29:32 end S2 indian-pines (2 folds at once) VmHWM: 28594956 kB
+2026-12-19 23:29:32 start S2 usps (1 folds at once)
+2026-12-19 23:38:55 end S2 usps (1 folds at once) VmHWM: 23965068 kB
+2026-12-19 23:38:55 start S2 madelon (1 folds at once)
+2026-12-19 23:47:39 end S2 madelon (1 folds at once) VmHWM: 27287824 kB
+2026-12-19 23:47:39 done
+
+== tests/level2/compare_a2de.py: XA2DE, 38 datasets por 25 folds, tres variantes ==
+dataset                      | posterior = S2 of E2 | webb = audit | default = webb | accuracy posterior webb   default
+bioresponse                  |        25/25         |    25/25     |     25/25      |             0.6988 0.7748 0.7748
+cardiotocography             |        25/25         |    25/25     |     25/25      |             0.9872 0.9761 0.9761
+cnae-9                       |        25/25         |    25/25     |     25/25      |             0.9459 0.9456 0.9456
+connect-4                    |        25/25         |    25/25     |     25/25      |             0.7440 0.7671 0.7671
+dna                          |        25/25         |    25/25     |     25/25      |             0.9439 0.9485 0.9485
+dota2                        |        25/25         |    25/25     |     25/25      |             0.5991 0.5997 0.5997
+first-order-theorem-proving  |        25/25         |    25/25     |     25/25      |             0.5580 0.5736 0.5736
+gas-drift                    |        25/25         |    25/25     |     25/25      |             0.9849 0.9868 0.9868
+gesture-phase                |        25/25         |    25/25     |     25/25      |             0.6150 0.6379 0.6379
+hill-valley                  |        25/25         |    25/25     |     25/25      |             0.5454 0.5374 0.5374
+indian-pines                 |        25/25         |    25/25     |     25/25      |             0.8415 0.8643 0.8643
+jannis                       |        25/25         |    25/25     |     25/25      |             0.6345 0.6623 0.6623
+jasmine                      |        25/25         |    25/25     |     25/25      |             0.7592 0.7981 0.7981
+kr-vs-kp                     |        25/25         |    25/25     |     25/25      |             0.9126 0.9296 0.9296
+madeline                     |        25/25         |    25/25     |     25/25      |             0.6292 0.6770 0.6770
+madelon                      |        25/25         |    25/25     |     25/25      |             0.6122 0.6275 0.6275
+meta_stream_intervals        |        25/25         |    25/25     |     25/25      |             0.9332 0.9691 0.9691
+mfeat-factors                |        25/25         |    25/25     |     25/25      |             0.9600 0.9612 0.9612
+mfeat-karhunen               |        25/25         |    25/25     |     25/25      |             0.9411 0.9443 0.9443
+miniboone                    |        25/25         |    25/25     |     25/25      |             0.9010 0.9133 0.9133
+musk                         |        25/25         |    25/25     |     25/25      |             0.9480 0.9561 0.9561
+naticusdroid                 |        25/25         |    25/25     |     25/25      |             0.9252 0.9342 0.9342
+nomao                        |        25/25         |    25/25     |     25/25      |             0.9309 0.9534 0.9534
+optdigits                    |        25/25         |    25/25     |     25/25      |             0.9495 0.9679 0.9679
+otto                         |        25/25         |    25/25     |     25/25      |             0.6866 0.7535 0.7535
+philippine                   |        25/25         |    25/25     |     25/25      |             0.6988 0.7378 0.7378
+phishing-websites            |        25/25         |    25/25     |     25/25      |             0.9367 0.9377 0.9377
+qsar-biodeg                  |        25/25         |    25/25     |     25/25      |             0.8468 0.8682 0.8682
+satimage                     |        25/25         |    25/25     |     25/25      |             0.8968 0.8974 0.8974
+scene                        |        25/25         |    25/25     |     25/25      |             0.8755 0.9116 0.9116
+semeion                      |        25/25         |    25/25     |     25/25      |             0.9064 0.9521 0.9521
+spambase                     |        25/25         |    25/25     |     25/25      |             0.9134 0.9425 0.9425
+splice                       |        25/25         |    25/25     |     25/25      |             0.9482 0.9627 0.9627
+steel-plates-fault           |        25/25         |    25/25     |     25/25      |             0.8752 0.8549 0.8549
+texture                      |        25/25         |    25/25     |     25/25      |             0.9585 0.9577 0.9577
+usps                         |        25/25         |    25/25     |     25/25      |             0.9193 0.9330 0.9330
+volkert                      |        25/25         |    25/25     |     25/25      |             0.5446 0.6226 0.6226
+waveform-5000                |        25/25         |    25/25     |     25/25      |             0.8202 0.8328 0.8328
+
+posterior: 950 of 950 folds identical to S2 of the second execution
+webb:      950 of 950 folds identical to the A2DE of Webb of the audit
+default:   950 of 950 folds keep the accuracy of webb with the frequency limit of 1
+
+== tests/level2/job_weka.sh: trabajo 312631, nodo n011; XA2DE frente al A2DE de Weka 3.9.3 (AnDE 1.2.1), M_ESTIMATE m = 1 ==
+2026-12-19 21:59:58 node n011 job 312631 cpus 16; x86_64-conda-linux-gnu-c++ (conda-forge gcc 14.3.0-2) 14.3.0; openjdk version "1.8.0_514"; XA2DE
+OK: build_Level2/protocol build_Level2/memory
+dataset                      seed fold n_test | max|dP|   pred!= | accuracy XA2DE  Weka
+kr-vs-kp                       42    0    639 |  6.6e-15      0 |         0.9202 0.9202
+kr-vs-kp                     1024    4    639 |  5.2e-15      0 |         0.9171 0.9171
+phishing-websites              42    0   2211 |  4.0e-15      0 |         0.9398 0.9398
+phishing-websites            1024    4   2211 |  3.3e-15      0 |         0.9385 0.9385
+steel-plates-fault             42    0    387 |  1.6e-14      0 |         0.8346 0.8346
+steel-plates-fault           1024    4    389 |  1.3e-14      0 |         0.8560 0.8560
+satimage                       42    0   1286 |  1.4e-14      0 |         0.9215 0.9215
+satimage                     1024    4   1286 |  2.1e-14      0 |         0.9005 0.9005
+texture                        42    0   1100 |  1.0e-14      0 |         0.9709 0.9709
+texture                      1024    4   1100 |  2.0e-14      0 |         0.9691 0.9691
+spambase                       42    0    921 |  9.9e-15      0 |         0.9555 0.9555
+spambase                     1024    4    920 |  5.7e-15      0 |         0.9359 0.9359
+waveform-5000                  42    0   1000 |  1.3e-14      0 |         0.8380 0.8380
+waveform-5000                1024    4   1000 |  9.5e-15      0 |         0.8520 0.8520
+splice                         42    0    637 |  2.3e-14      0 |         0.9623 0.9623
+splice                       1024    4    638 |  2.1e-14      0 |         0.9687 0.9687
+mfeat-karhunen                 42    0    400 |  4.8e-14      0 |         0.9225 0.9225
+mfeat-karhunen               1024    4    400 |  4.6e-14      0 |         0.9650 0.9650
+optdigits                      42    0   1122 |  2.6e-14      0 |         0.9759 0.9759
+optdigits                    1024    4   1124 |  2.3e-14      0 |         0.9813 0.9813
+gesture-phase                  42    0   1975 |  2.6e-14      0 |         0.6380 0.6380
+gesture-phase                1024    4   1975 |  2.2e-14      0 |         0.6263 0.6263
+first-order-theorem-proving    42    0   1223 |  3.6e-14      0 |         0.5699 0.5699
+first-order-theorem-proving  1024    4   1223 |  3.5e-14      0 |         0.5904 0.5904
+qsar-biodeg                    42    0    210 |  4.4e-15      0 |         0.8333 0.8333
+qsar-biodeg                  1024    4    211 |  1.2e-14      0 |         0.8863 0.8863
+cardiotocography               42    0    424 |  1.1e-14      0 |         0.9340 0.9340
+cardiotocography             1024    4    427 |  9.2e-15      0 |         0.9578 0.9578
+naticusdroid                   42    0   1499 |  7.0e-14      0 |         0.9286 0.9286
+naticusdroid                 1024    4   1498 |  3.1e-14      0 |         0.9419 0.9419
+connect-4                      42    0  13511 |  1.9e-14      0 |         0.7699 0.7699
+connect-4                    1024    4  13512 |  2.6e-14      0 |         0.7721 0.7721
+jannis                         42    0  16748 |  5.9e-14      0 |         0.6554 0.6554
+jannis                       1024    4  16746 |  5.6e-14      0 |         0.6503 0.6503
+miniboone                      42    0  26013 |  5.7e-14      0 |         0.9141 0.9141
+miniboone                    1024    4  26012 |  5.3e-14      0 |         0.9108 0.9108
+otto                           42    0  12374 |  6.9e-14      0 |         0.7578 0.7578
+otto                         1024    4  12378 |  4.1e-14      0 |         0.7586 0.7586
+hill-valley                    42    0    242 |  2.0e-13      0 |         0.5661 0.5661
+hill-valley                  1024    4    244 |  1.9e-13      0 |         0.5656 0.5656
+dota2                          42    0  20589 |  7.4e-14      0 |         0.6017 0.6017
+dota2                        1024    4  20589 |  5.6e-14      0 |         0.5973 0.5973
+nomao                          42    0   6893 |  2.3e-13      0 |         0.9559 0.9559
+nomao                        1024    4   6893 |  1.9e-13      0 |         0.9553 0.9553
+jasmine                        42    0    597 |  6.5e-14      0 |         0.7822 0.7822
+jasmine                      1024    4    597 |  6.7e-14      0 |         0.7923 0.7923
+dna                            42    0    637 |  5.7e-14      0 |         0.9545 0.9545
+dna                          1024    4    637 |  1.3e-13      0 |         0.9576 0.9576
+
+48 folds of 24 datasets, 225287 instances: 0 different predictions, largest difference of probability 2.3e-13
+2026-12-19 22:28:28 weka_ande.py exit 0
+
+== tests/level2/job_har.sh: trabajo 312769, nodo n012, 64 CPU y 290000 MB, sin exclusiva ==
+2026-12-20 15:05:51 node n012 job 312769 cpus 64; x86_64-conda-linux-gnu-c++ (conda-forge gcc 14.3.0-2) 14.3.0
+OK: build_Level2/protocol build_Level2/memory
+2026-12-20 15:08:33 start webb har
+2026-12-20 16:30:49 end webb har VmHWM:	244497496 kB
+2026-12-20 16:30:49 start weka har
+2026-12-20 17:54:18 end weka har VmHWM:	244536740 kB
+2026-12-20 17:54:18 done
+
+== tests/level2/compare_har.py ==
+webb  ADDITIVE(1)    {"min_frequency": 0}   folds= 25/25  accuracy 0.9657 (audit 0.9657)  peak 233.2 GiB  4927 s
+weka  M_ESTIMATE(1)  {}                     folds= 25/25  accuracy 0.9784 (audit 0.9784)  peak 233.2 GiB  4999 s
+har: 50 of 50 folds identical to the audit
+
+== sacct ==
+312626 g4-posterior COMPLETED 01:50:38 MaxRSS 31626844K n008
+312627 g4-webb      COMPLETED 02:00:15 MaxRSS 31626604K n009
+312628 g4-default   COMPLETED 01:49:53 MaxRSS 31147540K n010
+312769 l2-har       COMPLETED 02:48:28 MaxRSS 245282320K n012

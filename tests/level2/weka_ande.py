@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Compares XA1DE of this tree (m-estimate with m = 1 and its default frequency
-limit of 1) with the A1DE of Weka (package AnDE 1.2.1, default options) on folds
-of the experiment, instance by instance.
+"""Compares XA1DE or XA2DE of this tree (m-estimate with m = 1 and their
+default hyperparameters: sum of joints and a frequency limit of 1) with the
+A1DE or the A2DE of Weka (package AnDE 1.2.1, default options) on folds of the
+experiment, instance by instance.
 
 For every dataset and fold tests/level2/protocol writes the discretized fold in
-ARFF and the class distributions of XA1DE; tests/weka/WekaAnDE.java fits Weka on
-those ARFF. It ends with an error if a prediction differs or a probability
-differs in more than 1e-9.
+ARFF and the class distributions of the model; tests/weka/WekaAnDE.java fits
+Weka on those ARFF. It ends with an error if a prediction differs or a
+probability differs in more than 1e-9.
 
-usage: weka_a1de.py <out.json> <seed,fold;seed,fold...> dataset [dataset...]
-Environment: DATASETS, WEKA_JAR, ANDE_JAR, BOUNCE_JAR, XMX (24g).
+usage: weka_ande.py <out.json> <seed,fold;seed,fold...> dataset [dataset...]
+Environment: MODEL (XA1DE, the default, or XA2DE), DATASETS, WEKA_JAR, ANDE_JAR,
+BOUNCE_JAR, XMX (24g), JAVA (java) and WEKA_CLASSES: a folder with
+WekaAnDE.class already compiled, for a machine without javac.
 """
 import json, os, subprocess, sys, tempfile
 
@@ -20,17 +23,22 @@ datasets = E("DATASETS", home + "/Code/experiments/boosta2de/experiment/datasets
 cp = ":".join([E("WEKA_JAR", home + "/wekafiles/packages/PBC4cip/lib/weka-dev-3.9.3.jar"),
                E("BOUNCE_JAR", home + "/.m2/repository/nz/ac/waikato/cms/weka/thirdparty/bounce/0.18/bounce-0.18.jar"),
                E("ANDE_JAR", home + "/wekafiles/packages/AnDE/AnDE.jar")])
+MODEL = E("MODEL", "XA1DE")
+assert MODEL in ("XA1DE", "XA2DE"), MODEL
+weka_model = MODEL[1:].lower()
 folds = [tuple(map(int, x.split(","))) for x in sys.argv[2].split(";")]
 results, bad = [], False
-print(f"{'dataset':28s} seed fold n_test | max|dP|   pred!= | accuracy XA1DE  Weka", flush=True)
+print(f"{'dataset':28s} seed fold n_test | max|dP|   pred!= | accuracy {MODEL}  Weka", flush=True)
 with tempfile.TemporaryDirectory() as tmp:
-    subprocess.run(["javac", "-cp", cp, "-d", tmp, root + "/tests/weka/WekaAnDE.java"], check=True)
+    classes = E("WEKA_CLASSES") or tmp
+    if not E("WEKA_CLASSES"):
+        subprocess.run(["javac", "-cp", cp, "-d", tmp, root + "/tests/weka/WekaAnDE.java"], check=True)
     for name in sys.argv[3:]:
         for seed, fold in folds:
             prefix = os.path.join(tmp, "f")
-            subprocess.run([root + "/build_Level2/protocol", datasets, name, "XA1DE", "{}", "M_ESTIMATE", "1", "unused", "1", prefix, str(seed), str(fold)],
+            subprocess.run([root + "/build_Level2/protocol", datasets, name, MODEL, "{}", "M_ESTIMATE", "1", "unused", "1", prefix, str(seed), str(fold)],
                            check=True, stderr=subprocess.DEVNULL)
-            r = subprocess.run(["java", "-Xmx" + E("XMX", "24g"), "-cp", cp + ":" + tmp, "WekaAnDE", "a1de", prefix + "_train.arff", prefix + "_test.arff",
+            r = subprocess.run([E("JAVA", "java"), "-Xmx" + E("XMX", "24g"), "-cp", cp + ":" + classes, "WekaAnDE", weka_model, prefix + "_train.arff", prefix + "_test.arff",
                                 prefix + "_weka.json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
             mine = json.load(open(prefix + "_model.json"))
             if r.returncode:
@@ -51,7 +59,7 @@ with tempfile.TemporaryDirectory() as tmp:
             acc_weka = sum(1 for p, c in zip(weka["proba"], y) if all(x is not None for x in p) and argmax(p) == c) / len(y)
             print(f"{name:28s} {seed:4d} {fold:4d} {len(y):6d} | {largest:8.1e} {different:6d} | {acc_mine:14.4f} {acc_weka:.4f}" + (f"  NaN in Weka: {nan}" if nan else ""), flush=True)
             results.append({"dataset": name, "seed": seed, "fold": fold, "n_test": len(y), "max_dP": largest, "different_predictions": different,
-                            "nan_weka": nan, "acc_xa1de": acc_mine, "acc_weka": acc_weka})
+                            "nan_weka": nan, "acc_model": acc_mine, "model": MODEL, "acc_weka": acc_weka})
             bad = bad or different > 0 or largest > 1e-9 or nan > 0
 ok = [r for r in results if "error" not in r]
 print(f"\n{len(ok)} folds of {len(set(r['dataset'] for r in ok))} datasets, {sum(r['n_test'] for r in ok)} instances: "
