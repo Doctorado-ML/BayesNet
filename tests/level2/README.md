@@ -18,7 +18,9 @@ Heavy checks of the 2.0.0 development. They need the datasets and the results of
 | `job_sanitizers.sh` | `make test-asan` (or `make test-tsan` with `WHAT=tsan`) on the WareWulf cluster, as a Slurm job, in a clone of its own: `sbatch -o san_out/asan-%j.txt tests/level2/job_sanitizers.sh`. `OPT` is the `opt` of make. It asks for 100 GB because the compilation of the tests with sanitizers, 16 files at once, takes about 25 GB. Two jobs must not share a clone: they would write in the same build folder. With `WHAT=tsan` it passes `tsan-libomp.supp`, the suppressions for the OpenMP runtime of the libtorch of conda, which is not built for ThreadSanitizer |
 | `memory.cc` | Test M (step 3.5). Fits the A2DE engine (`Xa2de`) on synthetic data of a given shape and prints the memory it estimated before fitting against the growth of the resident memory of the process. Built as `build_Level2/memory` |
 | `weka_ande.py` | Writes folds in ARFF, fits the A1DE or the A2DE of Weka on them (`tests/weka/WekaAnDE.java`) and compares it with `XA1DE` or `XA2DE` (`MODEL`) instance by instance. It needs Java, Weka and the AnDE package |
-| `job_weka.sh` | `weka_ande.py` for `XA2DE` on the WareWulf cluster, on the 24 datasets on which the A2DE of Weka neither overflows nor runs out of memory. The compute nodes have no Java: the job takes a runtime, the jars and `WekaAnDE.class` from a folder (`WEKA_HOME`), as its header says |
+| `job_boosting.sh` | `run_boosting.sh` on the WareWulf cluster, on the sample of 12 datasets of the gate of phase 1 |
+| `job_aode.sh` | `run_aode.sh` on the WareWulf cluster, on the 40 datasets |
+| `job_weka.sh` | `weka_ande.py` on the WareWulf cluster: for `XA2DE`, on the 24 datasets on which the A2DE of Weka neither overflows nor runs out of memory; with `MODEL=XA1DE`, for `XA1DE` on the 40. The compute nodes have no Java: the job takes a runtime, the jars and `WekaAnDE.class` from a folder (`WEKA_HOME`), as its header says |
 | `job_har.sh` | `XA2DE` on `har` (561 features, about 233 GiB), on `n013` or `n012`: sum of joints with `ADDITIVE`, and the defaults with `M_ESTIMATE`, 25 folds each, one at a time, with the peak of resident memory. It asks for its memory, not for the node in exclusive |
 | `compare_har.py` | Compares those 50 folds with the ones of the audit (`tests/data/audit/har-a2de.json`, Slurm job 294010) |
 
@@ -101,3 +103,26 @@ It prints what the engine estimates that it will hold (`Xa2de::estimateBytes`), 
 | 500 | 2,080 | 7 | 2 | 26.7299 GiB | 26.7308 GiB | 1.0000 |
 
 The difference is about 1 MiB whatever the size (the data of the program are made before the first measure), which is what weighs in the two smallest ones.
+
+## Every gate at once (step 7.5)
+
+The gates of phases 1 to 4 on one commit, on the cluster: a copy of the tree per job (two jobs must not share a build folder), and the comparisons where the results of the experiment are.
+
+```bash
+for d in boost aode weka1 weka2 posterior webb default har; do rsync -a --delete --exclude '/build_*' --exclude '/.git' ./ warewulf:bayesnet2-level2/final-$d/; done
+ssh warewulf
+cd ~/bayesnet2-level2
+(cd final-boost && sbatch -o level2_out/slurm-%j.txt tests/level2/job_boosting.sh)
+(cd final-aode && sbatch -o level2_out/slurm-%j.txt tests/level2/job_aode.sh)
+(cd final-weka1 && sbatch --export=ALL,MODEL=XA1DE -J l2-weka1 -o level2_out/weka-%j.txt tests/level2/job_weka.sh)
+(cd final-weka2 && sbatch -o level2_out/weka-%j.txt tests/level2/job_weka.sh)
+for v in posterior webb default; do (cd final-$v && sbatch --export=ALL,VARIANT=$v -o level2_out/slurm-%j.txt tests/level2/job_a2de.sh); done
+(cd final-har && sbatch -o level2_out/har-%j.txt tests/level2/job_har.sh)
+# and, with the outputs of every copy in out/<name>:
+tests/level2/compare.py out/boost ~/Code/experiments/boosta2de/experiment
+tests/level2/compare_aode.py out/aode
+tests/level2/compare_a2de.py out/posterior out/webb out/default
+tests/level2/compare_har.py out/har
+```
+
+Measured on `947a213` (2026-12-20): the eight jobs take about three hours, the one of `har` being the longest (`docs/actas/fase-7.md`).

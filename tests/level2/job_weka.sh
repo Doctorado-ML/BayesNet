@@ -5,11 +5,11 @@
 #SBATCH --mem=115000M
 #SBATCH --time=24:00:00
 #SBATCH -J l2-weka
-# Gate of phase 4 of the 2.0.0 development on the WareWulf cluster: XA2DE (or
-# XA1DE with MODEL=XA1DE) against the A2DE of Weka, with tests/level2/weka_ande.py,
-# on the 24 datasets of the experiment on which the A2DE of Weka does not
-# overflow nor run out of memory in the audit (225,287 test instances in two
-# folds of each). It builds the library and tests/level2/protocol inside the
+# Level 2 on the WareWulf cluster: XA2DE against the A2DE of Weka, with
+# tests/level2/weka_ande.py, on the 24 datasets of the experiment on which the
+# A2DE of Weka does not overflow nor run out of memory in the audit (225,287
+# test instances in two folds of each); or, with MODEL=XA1DE, XA1DE against
+# the A1DE of Weka on the 40 datasets (298,323 instances). It builds the library and tests/level2/protocol inside the
 # job, in this clone.
 #
 #   cd <clone of BayesNet> && sbatch -o level2_out/weka-%j.txt tests/level2/job_weka.sh
@@ -35,9 +35,19 @@ if [ ! -x build_Level2/protocol ]; then
     make release JOBS=$JOBS > "$OUT/release.log" 2>&1 || { tail -30 "$OUT/release.log"; echo "FAILED make release"; exit 1; }
     PLATFORM_SOURCE=${PLATFORM_SOURCE:-$HOME/Code/Platform} tests/level2/build.sh || { echo "FAILED build.sh"; exit 1; }
 fi
-python3 tests/level2/weka_ande.py "$OUT/weka-$MODEL.json" "${FOLDS:-42,0;1024,4}" ${LIST:-kr-vs-kp phishing-websites steel-plates-fault satimage \
-    texture spambase waveform-5000 splice mfeat-karhunen optdigits gesture-phase first-order-theorem-proving qsar-biodeg cardiotocography \
-    naticusdroid connect-4 jannis miniboone otto hill-valley dota2 nomao jasmine dna}
+# The A2DE of Weka overflows or runs out of memory on some datasets: 24 are
+# left. Its A1DE answers on the 40
+if [ "$MODEL" = XA1DE ]; then
+    default_list="kr-vs-kp phishing-websites steel-plates-fault satimage texture spambase waveform-5000 splice mfeat-karhunen optdigits \
+gesture-phase first-order-theorem-proving qsar-biodeg cardiotocography naticusdroid connect-4 jannis miniboone otto hill-valley dota2 nomao \
+jasmine dna meta_stream_intervals gas-drift musk semeion bioresponse madeline scene volkert philippine mfeat-factors cnae-9 indian-pines \
+usps madelon isolet har"
+else
+    default_list="kr-vs-kp phishing-websites steel-plates-fault satimage texture spambase waveform-5000 splice mfeat-karhunen optdigits \
+gesture-phase first-order-theorem-proving qsar-biodeg cardiotocography naticusdroid connect-4 jannis miniboone otto hill-valley dota2 nomao \
+jasmine dna"
+fi
+python3 tests/level2/weka_ande.py "$OUT/weka-$MODEL.json" "${FOLDS:-42,0;1024,4}" ${LIST:-$default_list}
 status=$?
 echo "$(date '+%F %T') weka_ande.py exit $status"
 exit $status
