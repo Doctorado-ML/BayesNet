@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes of 2.0.0, at a glance
+
+2.0.0 changes numbers, not the shape of the API. [`docs/MIGRATION_2.0.md`](docs/MIGRATION_2.0.md) says what to change in the code that uses the library and how to get back what 1.5.1 gave. The lines R1 to R10 are those of the register of intended numerical changes of the development: nothing else moves a result.
+
+| | What breaks | How 1.5.1 is recovered |
+|---|---|---|
+| R5 | **`Smoothing_t` is removed.** `fit` takes a `bayesnet::Smoothing` object. `ORIGINAL` is `Smoothing::additive()`; `LAPLACE` and `CESTNIK` are gone | `additive(N)` and `mEstimate(N)`, with `N` the training instances; `CESTNIK` only on the models built on `Network` |
+| R1 | **`XA1DE` smooths with one instance per cell by default**, where it used 1/N of an instance | `Smoothing::additive(1.0 / N)` |
+| R9 | **`XA1DE` has a frequency limit**, `min_frequency`, 1 by default | `{"min_frequency": 0}` |
+| R2 | **`XA2DE` adds up joints**, where it averaged posteriors | `{"aggregation": "posterior"}` |
+| R10 | **`XA2DE` has a frequency limit**, `min_frequency`, 1 by default | `{"min_frequency": 0}` |
+| R4 | **`order: "rand"` needs `seed`** in the four boosting ensembles, and shuffles differently on every training set | It cannot be recovered |
+| R8 | **With the m-estimate the AnDE models of the X family estimate the root as a joint.** Their `CESTNIK` of 1.5.1 has no equivalent | It cannot be recovered |
+| R6 | `Network::fit` scales the pseudocount by the sum of the weights. Only for code that calls it with weights that do not add up to 1; the classifiers do not | With weights of 1, `additive(1.0 / N)` |
+| R3, R7 | Probabilities of `XA2DE`, and of `TAN`, `KDB`, `SPODE`, `SPnDE`, `TANLd`, `KDBLd` and `SPODELd`, may move in their last bit (up to 2.8e-16). No prediction changes | A tolerance of 1e-9 instead of equality |
+| — | `bayesnet/ensembles/Xaode2de.hpp` leaves the library | `XA2DE`, or its engine `Xa2de.hpp` |
+| — | `XA1DE` rejects the hyperparameters it does not have, which it took and ignored | Remove them |
+
 ### Changed
 
 - **Breaking: `order: "rand"` needs `seed`** in `BoostAODE`, `BoostA2DE`, `XBAODE` and `XBA2DE` (step 6.2 of the 2.0.0 development; line R4 of the register of intended numerical changes). In 1.5.1 the random order was shuffled with a seed fixed in the code, 173, so every fit of a cross validation used the same permutation: it measured one arbitrary order, not the random selection on average.
@@ -43,13 +61,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Memory.** The counts take 1/12 of what the tables of `Xaode2de` take (1/6 over 65,535 training instances).
   - `XA2DE` has always fitted with uniform weights, whatever it received, and still does. `Xaode2de` left the library in step 3.4.
 - **`TripleCounts`, the counts of the new A2DE engine** (step 3.1 of the 2.0.0 development; `bayesnet/ensembles/TripleCounts.hpp`). `N(x_i, x_j, x_k, c)` is kept once per triple of features `i < j < k`, where `Xaode2de` keeps it three times, one per feature that is the child, and as an integer of 16 bits (up to 65,535 training instances) or of 32, where `Xaode2de` has doubles: 1/12 of the memory, or 1/6. The pairs `N(x_i, x_j, c)` are kept too. `estimateBytes` gives the memory before reserving it. Nothing uses it yet: `XA2DE` stays on `Xaode2de` until step 3.2, and no result changes.
-- **Breaking: `fit` takes a `bayesnet::Smoothing` object instead of the `Smoothing_t` enumeration** (step 1.1 of the 2.0.0 development). `Smoothing` is a concrete class that is passed by value: it carries the kind of smoothing and its parameter, and it holds the formula. The `fit` signatures keep the same number of arguments; only the type of the last one changes.
+- **Breaking: `fit` takes a `bayesnet::Smoothing` object instead of the `Smoothing_t` enumeration** (step 1.1 of the 2.0.0 development; line R5 of the register of intended numerical changes). `Smoothing` is a concrete class that is passed by value: it carries the kind of smoothing and its parameter, and it holds the formula. The `fit` signatures keep the same number of arguments; only the type of the last one changes.
   - `Smoothing::additive(alpha = 1)` adds `alpha` instances to every cell of a table; `Smoothing::mEstimate(m = 1)` adds `m` instances to a table, shared among its cells; `Smoothing::none()` is `additive(0)`. `Smoothing::fromString(kind, value)` builds it from `ADDITIVE`, `M_ESTIMATE` or `NONE`, for Platform and PyClassifiers. A default constructed `Smoothing` is `additive(1)`. Negative, infinite or NaN values throw `std::invalid_argument`.
   - `cell(cardinality, W, N)` gives the pseudocount of a cell and `total(cardinality, W, N)` the mass added to the denominator, with `W` the sum of the weights and `N` the number of instances. `kind()`, `value()`, `toString()` and `jointRoot()` describe it.
   - **`Smoothing_t` is removed**: code that uses `Smoothing_t::ORIGINAL`, `LAPLACE`, `CESTNIK` or `NONE` no longer compiles, and `fromString` with one of the old labels throws with what replaces it. `ORIGINAL` is `Smoothing::additive()`. `LAPLACE` and `CESTNIK` were, with weights that add up to 1, `additive(N)` and `mEstimate(N)`, with `N` the number of instances.
   - **No result changes**: with `Smoothing::additive()` every model gives what it gave with `ORIGINAL`, and the golden regression net passes without regenerating any value. The formula was repeated in a `switch` in `Network`, `Xaode`, `Xaode2de`, `XSpode` and `XSp2de`; the five now ask the object. They still take the weights to add up to 1, as 1.5.1 did: the scale by the sum of the weights comes in the next steps.
   - `XA1DE` with `mEstimate` smooths every table with its own cardinality. In 1.5.1 its engine had no case for `CESTNIK` and did not smooth at all, which on a dataset with empty cells (glass) ends in `Can't normalize array. Sum is NaN`. New test in `TestXA1DE.cc`.
-- **The smoothing of `Network` follows the scale of the weights** (step 1.2 of the 2.0.0 development). `Network::fit` states the pseudocount in instances and applies it in units of weight: an instance is worth the sum of the weights over the number of instances. In 1.5.1 the pseudocount was 1/N in units of weight whatever the weights added up to.
+- **The smoothing of `Network` follows the scale of the weights** (step 1.2 of the 2.0.0 development; lines R6 and R7 of the register of intended numerical changes). `Network::fit` states the pseudocount in instances and applies it in units of weight: an instance is worth the sum of the weights over the number of instances. In 1.5.1 the pseudocount was 1/N in units of weight whatever the weights added up to.
   - The same weights multiplied by any constant give the same tables: adding up to 1, to the number of instances or to anything else.
   - `mEstimate` works table by table: every table gets `m` instances, shared among the values of its variable.
   - **The classifiers do not change**: they fit their network with weights that add up to 1, where the rule gives what 1.5.1 gave, and the golden regression net passes without regenerating any value. The sum of those weights is 1 only up to rounding, so a probability may move in its last bits.
@@ -111,6 +129,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Build
 
+- **The Conan option `enable_coverage` did nothing.** `conanfile.py` passed it to CMake as `CODE_COVERAGE`, a variable that nothing reads; the option of `CMakeLists.txt` is `ENABLE_COVERAGE`. It now sets that one (step 7.2 of the 2.0.0 development). `make coverage` did not depend on it: it passes `-DENABLE_COVERAGE=ON` itself. Packaging only: the library is unchanged.
 - `make conan-upload` uploads `bayesnet/<version>` to the Cimmeria remote, as in mdlp, folding, ArffFiles and PyClassifiers. The README already listed the target, but the Makefile did not have it. Development tooling only: the library and the recipe revision do not change.
 
 ## [1.5.1] - 2026-11-28

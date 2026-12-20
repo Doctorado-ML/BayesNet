@@ -70,12 +70,18 @@ make conan-clean
 - A2DE, BoostA2DE, BoostAODE, XSPODE, XSPnDE, XBAODE, XBA2DE
 - Classifier, Ensemble, FeatureSelection, Metrics, Models
 - Network, Node, MST, Modules, Threads, XA1DE, XA2DE
+- Oracle: the AnDE family against a brute force reference (`tests/AnDEOracle.h`) and against Weka (`tests/data/weka`)
 - Smoothing: the smoothing object passed to `fit` (`bayesnet::Smoothing`)
 - Refit: a model fitted again answers as a new one
 - Seed: the seed of `order: "rand"` in the boosting ensembles, mandatory and combined with the fingerprint of the training data
 - Fingerprint: the fingerprint of a training set, the same on every platform (`bayesnet/utils/Fingerprint.h`)
 - Counts: the integer counts of the A2DE engine, one table per triple of features (`TripleCounts`)
-- Golden: regression net against the values of 1.5.1 (`tests/data/golden`, see `tests/README.md`). Regenerate with `make golden` only when a change of behaviour is intended, in a commit of its own
+- Golden: regression net against stored values, those of 1.5.1 except where 2.0.0 changes a result on purpose (`tests/data/golden`, see `tests/README.md`). Regenerate with `make golden` only when a change of behaviour is intended, in a commit of its own
+
+### Heavy tests
+
+- `tests/level2/` holds the level 2 tests, which are not part of the suite: the protocol of the BoostA2DE experiment with the library of this tree, compared fold by fold with its second execution, with the audit and with Weka (`tests/level2/README.md`)
+- They, and the sanitizers of every pull request (`tests/level2/job_sanitizers.sh`), run on the WareWulf cluster, not on the development machine
 
 ## Code Architecture
 
@@ -106,6 +112,10 @@ bayesnet/
 - Local discretization variants use fimdlp library
 
 ## Documentation & Tools
+
+- `CHANGELOG.md`: every change, with the breaking ones of 2.0.0 at the top of its section
+- `docs/MIGRATION_2.0.md`: what changes from 1.5.1 to 2.0.0 and how to get back what 1.5.1 gave
+- `docs/actas/`: the record of every phase of the 2.0.0 development (in Spanish)
 
 - **Doxygen** for API documentation: `make doc`
 - **gcovr** for coverage reports: `make coverage`
@@ -153,6 +163,7 @@ CMakeToolchain
 
 ## Common Development Tasks
 
+- **Change a result on purpose**: declare it, regenerate the golden values in a commit of its own (`make golden`), and add it to `docs/MIGRATION_2.0.md` and to the table of breaking changes of `CHANGELOG.md`
 - **Add new classifier**: Extend BaseClassifier, implement in appropriate subdirectory
 - **Add new test**: Update `tests/CMakeLists.txt` and create test in `tests/`
 - **Modify build**: Edit main `CMakeLists.txt` or use Makefile targets

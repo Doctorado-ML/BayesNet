@@ -8,6 +8,29 @@
 > texto que sigue está sin actualizar: donde dice «2.0» se refiere a esta
 > refactorización, y su fase 0 (la red de regresión numérica) ya está hecha
 > en `tests/TestGolden.cc`. Las actas de la 2.0.0 están en `docs/actas/`.
+>
+> **Actualizado el 2026-12-20, con la 2.0.0 implementada.** Lo que la 2.0.0 ya
+> ha cambiado y este plan daba por pendiente o planteaba de otra forma:
+>
+> - **D4, `Smoothing_t`**: ya no existe. `fit` recibe un objeto
+>   `bayesnet::Smoothing` (`additive`, `mEstimate`, `none`) como último
+>   argumento, y las etiquetas `ORIGINAL`, `LAPLACE` y `CESTNIK` han
+>   desaparecido. La propuesta de pasarlo a hiperparámetro queda sin objeto
+>   tal como está escrita: si la refactorización lo lleva a opciones de `fit`,
+>   lo que se mueve es ese objeto.
+> - **Hiperparámetros nuevos**, que cualquier API nueva debe conservar:
+>   `min_frequency` (`XA1DE`, `XA2DE`), `aggregation` y `max_memory_gb`
+>   (`XA2DE`), y `seed`, obligatorio con `order: "rand"` en los cuatro
+>   conjuntos de *boosting*.
+> - **Referencia numérica**: «numéricamente idéntico a la 1.2.3» pasa a ser
+>   «idéntico a la 2.0.0». La red de regresión (`tests/TestGolden.cc`) guarda
+>   los valores de la 2.0.0, y `docs/MIGRATION_2.0.md` recoge todo lo que
+>   cambió respecto a la 1.5.1.
+> - **Motores**: `Xaode2de.hpp` salió de la biblioteca; `XA2DE` corre sobre
+>   `Xa2de.hpp` (conteos enteros) y los bucles con hilos comparten
+>   `bayesnet/utils/Parallel.h`.
+> - **Pendiente para después de la 2.0.0**, además de este plan: el coste del
+>   ranking de pares de `XBA2DE` (incidencia #106).
 
 Fecha: 2026-06-12
 Documento de referencia: `diagnostico_previo_2_0.md`

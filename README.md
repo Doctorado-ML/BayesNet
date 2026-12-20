@@ -9,7 +9,7 @@
 [![zread](https://img.shields.io/badge/Ask_Zread-_.svg?style=flat&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff)](https://zread.ai/Doctorado-ML/BayesNet)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/Doctorado-ML/BayesNet)
 ![Gitea Last Commit](https://img.shields.io/gitea/last-commit/rmontanana/bayesnet?gitea_url=https://gitea.rmontanana.es&logo=gitea)
-[![Coverage Badge](https://img.shields.io/badge/Coverage-93,8%25-green)](https://gitea.rmontanana.es/rmontanana/BayesNet)
+[![Coverage Badge](https://img.shields.io/badge/Coverage-96,7%25-green)](https://gitea.rmontanana.es/rmontanana/BayesNet)
 [![DOI](https://zenodo.org/badge/667782806.svg)](https://doi.org/10.5281/zenodo.14210344)
 
 Bayesian Network Classifiers library
@@ -52,6 +52,29 @@ cmake --build build
 ```
 
 **Note: In the `sample` folder you can find a sample application that uses the library. You can use it as a reference to create your own application.**
+
+### Coming from 1.5.1
+
+2.0.0 changes the smoothing, `XA1DE`, `XA2DE` and the random order of the
+boosting ensembles. [`docs/MIGRATION_2.0.md`](docs/MIGRATION_2.0.md) lists what
+stops compiling, what gives other numbers, and how to get back what 1.5.1 gave.
+
+### Smoothing
+
+`fit` takes the smoothing as its last argument, a `bayesnet::Smoothing` object
+(`bayesnet/network/Smoothing.h`):
+
+```cpp
+clf.fit(X, y, features, className, states, bayesnet::Smoothing::additive());
+```
+
+| | Text for `Smoothing::fromString` | What it does |
+|---|---|---|
+| `Smoothing::additive(alpha = 1)` | `"ADDITIVE"` | Adds `alpha` instances to every cell of a table |
+| `Smoothing::mEstimate(m = 1)` | `"M_ESTIMATE"` | Adds `m` instances to a table, shared among its cells. In the AnDE models of the X family the root of every model is then a joint probability, as in Webb et al. and in Weka |
+| `Smoothing::none()` | `"NONE"` | No smoothing |
+
+`alpha` and `m` are numbers of instances, whatever the weights add up to.
 
 ## Building and Testing
 
@@ -148,6 +171,28 @@ make sample fname=tests/data/iris.arff model=AODE  # Use specific model
 #### - AODE
 
 #### - A2DE
+
+#### - XSPODE and XSP2DE
+
+A SPODE and a SP2DE (one or two superparents for every other feature) on
+tables of their own, without a `Network`: the models that `XBAODE` and `XBA2DE`
+boost.
+
+#### - XA1DE
+
+AODE (Webb et al., 2005): the joint probabilities of the SPODE of every feature,
+added up and normalized once, computed in logarithms. With
+`Smoothing::mEstimate()` and its defaults it is the A1DE of Weka with its
+default options.
+
+Accepts `min_frequency`, the frequency limit of Webb and of Weka (`-F`): a
+SPODE takes part in the prediction of an instance only if the value the
+instance gives to its superparent appears in at least that many training
+instances; with none left, the answer is naive Bayes. Default `1`, as in Weka;
+`0` is no limit.
+
+Every instance weighs the same in `XA1DE` and in `XA2DE`: they do not use the
+weights that `fit` receives.
 
 #### - XA2DE
 

@@ -75,7 +75,9 @@ class BayesNetConan(ConanFile):
         deps.generate()
         tc = CMakeToolchain(self)
         tc.variables["ENABLE_TESTING"] = self.options.enable_testing
-        tc.variables["CODE_COVERAGE"] = self.options.enable_coverage
+        # ENABLE_COVERAGE is the option of CMakeLists.txt. It needs
+        # enable_testing: only the tests are instrumented
+        tc.variables["ENABLE_COVERAGE"] = self.options.enable_coverage
         tc.generate()
 
     def build(self):
