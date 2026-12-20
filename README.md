@@ -53,6 +53,29 @@ cmake --build build
 
 **Note: In the `sample` folder you can find a sample application that uses the library. You can use it as a reference to create your own application.**
 
+### Coming from 1.5.1
+
+2.0.0 changes the smoothing, `XA1DE`, `XA2DE` and the random order of the
+boosting ensembles. [`docs/MIGRATION_2.0.md`](docs/MIGRATION_2.0.md) lists what
+stops compiling, what gives other numbers, and how to get back what 1.5.1 gave.
+
+### Smoothing
+
+`fit` takes the smoothing as its last argument, a `bayesnet::Smoothing` object
+(`bayesnet/network/Smoothing.h`):
+
+```cpp
+clf.fit(X, y, features, className, states, bayesnet::Smoothing::additive());
+```
+
+| | Text for `Smoothing::fromString` | What it does |
+|---|---|---|
+| `Smoothing::additive(alpha = 1)` | `"ADDITIVE"` | Adds `alpha` instances to every cell of a table |
+| `Smoothing::mEstimate(m = 1)` | `"M_ESTIMATE"` | Adds `m` instances to a table, shared among its cells. In the AnDE models of the X family the root of every model is then a joint probability, as in Webb et al. and in Weka |
+| `Smoothing::none()` | `"NONE"` | No smoothing |
+
+`alpha` and `m` are numbers of instances, whatever the weights add up to.
+
 ## Building and Testing
 
 The project uses [Conan](https://conan.io/) for dependency management and provides convenient Makefile targets for common tasks.
@@ -148,6 +171,28 @@ make sample fname=tests/data/iris.arff model=AODE  # Use specific model
 #### - AODE
 
 #### - A2DE
+
+#### - XSPODE and XSP2DE
+
+A SPODE and a SP2DE (one or two superparents for every other feature) on
+tables of their own, without a `Network`: the models that `XBAODE` and `XBA2DE`
+boost.
+
+#### - XA1DE
+
+AODE (Webb et al., 2005): the joint probabilities of the SPODE of every feature,
+added up and normalized once, computed in logarithms. With
+`Smoothing::mEstimate()` and its defaults it is the A1DE of Weka with its
+default options.
+
+Accepts `min_frequency`, the frequency limit of Webb and of Weka (`-F`): a
+SPODE takes part in the prediction of an instance only if the value the
+instance gives to its superparent appears in at least that many training
+instances; with none left, the answer is naive Bayes. Default `1`, as in Weka;
+`0` is no limit.
+
+Every instance weighs the same in `XA1DE` and in `XA2DE`: they do not use the
+weights that `fit` receives.
 
 #### - XA2DE
 
