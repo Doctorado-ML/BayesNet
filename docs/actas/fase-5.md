@@ -1,6 +1,6 @@
-# Paso 5.1 — Perfil de `XBA2DE`
+# Acta de la fase 5 — `XSp2de`: perfil de `XBA2DE`
 
-Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, §5 fase 5). El paso mide dónde se va el tiempo de `XBA2DE` y decide si los pasos 5.2 (`XSp2de` guarda logaritmos) y 5.3 (una sola tabla en lugar de conteos y probabilidades) merecen la pena.
+Desarrollo de BayesNet 2.0.0 (plan: nota 26 de la vault, §5 fase 5). La fase se queda en su paso 5.1, el perfil, que es lo que recoge esta acta. El paso mide dónde se va el tiempo de `XBA2DE` y decide si los pasos 5.2 (`XSp2de` guarda logaritmos) y 5.3 (una sola tabla en lugar de conteos y probabilidades) merecen la pena.
 
 - **Fecha**: 2026-12-19.
 - **Conclusión**: la hipótesis del plan se confirma. **Entre el 56 % y el 90 % del tiempo de `XBA2DE` se va en el ranking de pares** (`Metrics::SelectKPairs`: entropías condicionadas con `torch::bincount`), y casi todo lo demás en la maquinaria de libtorch que ese ranking mueve. **`XSp2de` entero (ajuste y predicción) no llega al 1 %.**
