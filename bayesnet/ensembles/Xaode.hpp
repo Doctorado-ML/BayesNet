@@ -20,6 +20,7 @@
 #include <torch/torch.h>
 #include <bayesnet/network/Smoothing.h>
 #include <bayesnet/utils/bayesnetUtils.h>
+#include <bayesnet/utils/Memory.h>
 
 
 namespace bayesnet {
@@ -53,6 +54,19 @@ namespace bayesnet {
         // Internally, in COUNTS mode, data_ accumulates raw counts, once per
         // pair, then computeProbabilities(...) turns them into the logarithms
         // of the conditionals. The predictions add logarithms.
+        // Cells of each of the two tables of pairs for features with those
+        // numbers of states: sum over the pairs i < j of k_i k_j, times the
+        // classes. In 64 bits: it does not fit in an int with a few thousand
+        // states in all (BayesNet#60)
+        static size_t tableCells(const std::vector<int>& states, int statesClass)
+        {
+            size_t cells = 0, before = 0;
+            for (int k : states) {
+                cells += before * static_cast<size_t>(k);
+                before += static_cast<size_t>(k);
+            }
+            return cells * static_cast<size_t>(statesClass);
+        }
         void fit(std::vector<std::vector<int>>& X, std::vector<int>& y, const std::vector<std::string>& features, const std::string& className, std::map<std::string, std::vector<int>>& states, const torch::Tensor& weights, const bool all_parents, const bayesnet::Smoothing& smoothing)
         {
             int num_instances = X[0].size();
@@ -91,8 +105,12 @@ namespace bayesnet {
             featureClassOffset_.resize(nFeatures_);
             pairOffset_.resize(totalStates);
             int feature_offset = 0;
-            int runningOffset = 0;
-            int feature = 0, index = 0;
+            // Sizes and positions of the tables of pairs in 64 bits: they grow
+            // with the square of the sum of the states and exceed the range of
+            // an int with a few thousand of them (BayesNet#60)
+            size_t runningOffset = 0;
+            int feature = 0;
+            size_t index = 0;
             for (int i = 0; i < nFeatures_; ++i) {
                 featureClassOffset_[i] = feature_offset;
                 feature_offset += states_[i];
@@ -102,7 +120,16 @@ namespace bayesnet {
                 }
                 runningOffset += states_[i];
             }
-            int totalSize = index * statesClass_;
+            const size_t totalSize = index * static_cast<size_t>(statesClass_);
+            // The two tables of pairs are the memory of the model: if they do
+            // not fit, say so before reserving them
+            const size_t needed = 2 * totalSize * sizeof(double);
+            const size_t available = physicalMemory();
+            if (available > 0 && needed > available) {
+                throw std::runtime_error("Xaode: the model of " + std::to_string(nFeatures_) + " features, " + std::to_string(totalStates)
+                    + " values in all and " + std::to_string(statesClass_) + " classes needs " + memoryText(needed)
+                    + " and the physical memory of this machine is " + memoryText(available));
+            }
             data_.assign(totalSize, 0.0);
             dataOpp_.assign(totalSize, 0.0);
 
@@ -150,7 +177,7 @@ namespace bayesnet {
             ostream << "- featureClassOffset: size: " << featureClassOffset_.size() << std::endl;
             for (int f : featureClassOffset_) ostream << f << " "; ostream << std::endl;
             ostream << "- pairOffset_: size: " << pairOffset_.size() << std::endl;
-            for (int p : pairOffset_) ostream << p << " "; ostream << std::endl;
+            for (size_t p : pairOffset_) ostream << p << " "; ostream << std::endl;
             ostream << "- data: size: " << data_.size() << std::endl;
             for (double d : data_) ostream << d << " "; ostream << std::endl;
             ostream << "- dataOpp: size: " << dataOpp_.size() << std::endl;
@@ -181,7 +208,8 @@ namespace bayesnet {
 
             // (B,C)
             // We'll store raw counts now and turn them into p(child| c, superparent) later.
-            int idx, fcIndex, sp, sc, i_offset;
+            int fcIndex, sp, sc;
+            size_t idx, i_offset;
             for (int parent = 0; parent < nFeatures_; ++parent) {
                 sp = instance[parent];
                 // (B) increment feature–class counts => for p(x_i|c)
@@ -276,7 +304,8 @@ namespace bayesnet {
             // P(x_p | x_c, c) = -----------------------------------
             //                           C(x_c, c) + a |X_p|
             double pcc_count, pc_count, cc_count;
-            int part1, part2, p1, part2_class, p1_class;
+            int part2, p1, part2_class, p1_class;
+            size_t part1, pairIdx;
             for (int parent = 1; parent < nFeatures_; ++parent) {
                 const double aParent = smoothingPseudocount(states_[parent]);
                 for (int sp = 0; sp < states_[parent]; ++sp) {
@@ -289,17 +318,17 @@ namespace bayesnet {
                             part2 = featureClassOffset_[child] + sc;
                             part2_class = part2 * statesClass_;
                             for (int c = 0; c < statesClass_; c++) {
-                                idx = (part1 + part2) * statesClass_ + c;
+                                pairIdx = (part1 + part2) * statesClass_ + c;
                                 // Parent, Child, Class Count
-                                pcc_count = data_[idx];
+                                pcc_count = data_[pairIdx];
                                 // Parent, Class count
                                 pc_count = classFeatureCounts_[p1_class + c];
                                 // Child, Class count
                                 cc_count = classFeatureCounts_[part2_class + c];
                                 // log p(x_c=sc | c, x_p=sp)
-                                data_[idx] = logProbability(pcc_count + aChild, pc_count + aChild * states_[child]);
+                                data_[pairIdx] = logProbability(pcc_count + aChild, pc_count + aChild * states_[child]);
                                 // log p(x_p=sp | c, x_c=sc)
-                                dataOpp_[idx] = logProbability(pcc_count + aParent, cc_count + aParent * states_[parent]);
+                                dataOpp_[pairIdx] = logProbability(pcc_count + aParent, cc_count + aParent * states_[parent]);
                             }
                         }
                     }
@@ -329,10 +358,10 @@ namespace bayesnet {
             // data_ has log p(x_child | c, x_parent) and dataOpp_ has
             // log p(x_parent | c, x_child), with child < parent
             for (int parent = 1; parent < nFeatures_; ++parent) {
-                const int parent_offset = pairOffset_[featureClassOffset_[parent] + instance[parent]];
+                const size_t parent_offset = pairOffset_[featureClassOffset_[parent] + instance[parent]];
                 for (int child = 0; child < parent; ++child) {
                     if (!active[parent] && !active[child]) continue;
-                    const int base = (parent_offset + featureClassOffset_[child] + instance[child]) * statesClass_;
+                    const size_t base = (parent_offset + featureClassOffset_[child] + instance[child]) * statesClass_;
                     for (int c = 0; c < statesClass_; ++c) {
                         if (active[parent]) joints[parent * statesClass_ + c] += data_[base + c];
                         if (active[child]) joints[child * statesClass_ + c] += dataOpp_[base + c];
@@ -569,7 +598,7 @@ namespace bayesnet {
 
         // data_ means p(child=sj | c, superparent= si) after normalization.
         // But in COUNTS mode, it accumulates raw counts.
-        std::vector<int> pairOffset_;
+        std::vector<size_t> pairOffset_;
         // data_ stores log p(child=sj | c, superparent=si) for each pair (i<j).
         std::vector<double> data_;
         // dataOpp_ stores log p(superparent=si | c, child=sj) for each pair (i<j).

@@ -14,6 +14,10 @@
 
 namespace bayesnet {
 
+// fit throws std::runtime_error, before reserving anything, if the tables of
+// the children (counts and probabilities, both alive while fitting) need more
+// than the physical memory of the machine (BayesNet#60). The limit cannot be
+// set here; XBA2DE has a budget for its ensemble, max_memory_gb.
 class XSp2de : public Classifier {
   public:
     XSp2de(int spIndex1, int spIndex2);
@@ -99,7 +103,7 @@ class XSp2de : public Classifier {
     std::vector<double> spPairCounts_, spPairProbs_;
     // childOffsets_[f] will be the offset into childCounts_ for feature f.
     // If f is either superParent1 or superParent2, childOffsets_[f] = -1
-    std::vector<int> childOffsets_;
+    std::vector<long> childOffsets_; // 64 bits: the cells of the children exceed an int (BayesNet#60)
     // For each child f, we store p(x_f | c, sp1Val, sp2Val).  We'll store the raw
     // counts in childCounts_, and the probabilities in childProbs_, with a
     // dimension block of size: states_[f]* statesClass_* states_[sp1]* states_[sp2].

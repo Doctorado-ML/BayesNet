@@ -14,6 +14,12 @@
 
 namespace bayesnet {
 
+    // fit throws std::runtime_error, before reserving anything, if the tables of
+
+    // the children (counts and probabilities, both alive while fitting) need more
+
+    // than the physical memory of the machine (BayesNet#60). The limit cannot be set.
+
     class XSpode : public Classifier {
     public:
         explicit XSpode(int spIndex);
@@ -76,7 +82,7 @@ namespace bayesnet {
         //   childVal, spVal, c => the data.
         std::vector<double> childCounts_;
         std::vector<double> childProbs_;
-        std::vector<int>    childOffsets_;
+        std::vector<long>   childOffsets_; // 64 bits (BayesNet#60)
 
         // Smoothing strategy chosen at fit time; the actual per-cell pseudocount
         // is derived from it and the table cardinality (see smoothingPseudocount).

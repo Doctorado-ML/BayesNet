@@ -3,6 +3,7 @@
 // SPDX-FileType: SOURCE
 // SPDX-License-Identifier: MIT
 // ***************************************************************
+#include "bayesnet/utils/Memory.h"
 #include <algorithm>
 #include "bayesnet/utils/Parallel.h"
 #include <cmath>
@@ -85,14 +86,24 @@ namespace bayesnet {
     // * statesClass_ * states_[sp]). We also need an offset for each child to
     // index into childCounts_.
     childOffsets_.assign(nFeatures_, -1);
-    int totalSize = 0;
+    // In 64 bits: the cells of the children can exceed the range of an int (BayesNet#60)
+    long totalSize = 0;
     for (int f = 0; f < nFeatures_; f++) {
       if (f == superParent_)
         continue; // skip sp
       childOffsets_[f] = totalSize;
       // block size for this child's counts: states_[f] * statesClass_ *
       // states_[superParent_]
-      totalSize += (states_[f] * statesClass_ * states_[superParent_]);
+      totalSize += (static_cast<long>(states_[f]) * statesClass_ * states_[superParent_]);
+    }
+    // The counts and the probabilities of the children are both alive while
+    // fitting: if they do not fit, say so before reserving them
+    const size_t needed = 2 * static_cast<size_t>(totalSize) * sizeof(double);
+    const size_t available = physicalMemory();
+    if (available > 0 && needed > available) {
+      throw std::runtime_error("XSpode: the model with the superparent " + std::to_string(superParent_) + ", of "
+          + std::to_string(nFeatures_) + " features and " + std::to_string(statesClass_) + " classes, needs " + memoryText(needed)
+          + " and the physical memory of this machine is " + memoryText(available));
     }
     childCounts_.assign(totalSize, 0.0);
   }
@@ -155,11 +166,11 @@ namespace bayesnet {
       if (f == superParent_)
         continue;
       int childVal = instance[f];
-      int offset = childOffsets_[f];
+      long offset = childOffsets_[f];
       // Compute index in childCounts_.
       // Layout: [ offset + (spVal * states_[f] + childVal) * statesClass_ + c ]
-      int blockSize = states_[f] * statesClass_;
-      int idx = offset + spVal * blockSize + childVal * statesClass_ + c;
+      long blockSize = static_cast<long>(states_[f]) * statesClass_;
+      long idx = offset + spVal * blockSize + childVal * statesClass_ + c;
       childCounts_[idx] += weight;
     }
   }
@@ -232,7 +243,7 @@ namespace bayesnet {
     for (int f = 0; f < nFeatures_; f++) {
       if (f == superParent_)
         continue;
-      int offset = childOffsets_[f];
+      long offset = childOffsets_[f];
       int childCard = states_[f];
       double aChild = smoothingPseudocount(childCard);
 
@@ -240,7 +251,7 @@ namespace bayesnet {
       for (int spVal = 0; spVal < spCard; spVal++) {
         for (int childVal = 0; childVal < childCard; childVal++) {
           for (int c = 0; c < statesClass_; c++) {
-            int idx = offset + spVal * (childCard * statesClass_) +
+            long idx = offset + spVal * (static_cast<long>(childCard) * statesClass_) +
               childVal * statesClass_ + c;
 
             double num = childCounts_[idx] + aChild;
@@ -285,11 +296,11 @@ namespace bayesnet {
       if (feature == superParent_)
         continue; // skip sp
       int sf = instance[feature];
-      int offset = childOffsets_[feature];
+      long offset = childOffsets_[feature];
       int childCard = states_[feature];
       // Index into childProbs_ = offset + spVal*(childCard*statesClass_) +
       // childVal*statesClass_ + c
-      int base = offset + spVal * (childCard * statesClass_) + sf * statesClass_;
+      long base = offset + spVal * (static_cast<long>(childCard) * statesClass_) + sf * statesClass_;
       for (int c = 0; c < statesClass_; c++) {
         logProbs[c] += std::log(childProbs_[base + c]);
       }
@@ -393,7 +404,7 @@ namespace bayesnet {
       oss << cp << " ";
     oss << "]" << std::endl;
     oss << "childOffsets_: [";
-    for (int co : childOffsets_)
+    for (long co : childOffsets_)
       oss << co << " ";
     oss << "]" << std::endl;
     oss << std::string(40,'-') << std::endl;
