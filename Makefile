@@ -65,6 +65,20 @@ define setup_target
 	@echo ">>> Done"
 endef
 
+# A build folder is reused only while it is valid: it is set up again if it does
+# not exist or if conanfile.py is newer than the toolchain that Conan wrote in
+# it, which means that the dependencies it was configured with may be others.
+# CMake takes care of the changes of CMakeLists.txt on its own.
+# $(1) folder, $(2) build type, $(3) setup target
+define ensure_setup
+	@if [ ! -d $(1) ]; then \
+		$(MAKE) $(3); \
+	elif [ ! -f $(1)/build/$(2)/generators/conan_toolchain.cmake ] || [ conanfile.py -nt $(1)/build/$(2)/generators/conan_toolchain.cmake ]; then \
+		echo ">>> $(1) was set up before the last change of conanfile.py: setting it up again..."; \
+		$(MAKE) $(3); \
+	fi
+endef
+
 define status_file_folder
 	@if [ -d $(1) ]; then \
 		st1=" ✅ $(GREEN)"; \
@@ -177,7 +191,7 @@ test: ## Run tests (opt="-s") to verbose output the tests, (opt="-c='Test Maximu
 
 test-asan: ## Build and run the tests with ASan and UBSan (opt="[Network]" to run only that category)
 	@echo ">>> Running BayesNet tests with sanitizers..."
-	@if [ ! -d $(f_asan) ] ; then $(MAKE) asan-setup ; fi
+	$(call ensure_setup,$(f_asan),Debug,asan-setup)
 	@cmake --build $(f_asan) -t $(test_targets) --parallel $(JOBS)
 	@cd $(f_asan)/tests && ASAN_OPTIONS=$(asan_options) UBSAN_OPTIONS=print_stacktrace=1 ./TestBayesNet $(opt)
 	@echo ">>> Done";
@@ -186,7 +200,7 @@ test-asan: ## Build and run the tests with ASan and UBSan (opt="[Network]" to ru
 tsan_options ?= halt_on_error=1
 test-tsan: ## Build and run the tests with ThreadSanitizer (opt="[Counts]" to run only that category)
 	@echo ">>> Running BayesNet tests with ThreadSanitizer..."
-	@if [ ! -d $(f_tsan) ] ; then $(MAKE) tsan-setup ; fi
+	$(call ensure_setup,$(f_tsan),Debug,tsan-setup)
 	@cmake --build $(f_tsan) -t $(test_targets) --parallel $(JOBS)
 	@cd $(f_tsan)/tests && TSAN_OPTIONS="$(tsan_options)" ./TestBayesNet $(opt)
 	@echo ">>> Done";
@@ -200,7 +214,7 @@ golden: ## Regenerate the golden regression files (tests/data/golden). Only when
 coverage: ## Build the instrumented tests, run them and generate the report
 	@echo ">>> Building tests with coverage..."
 	@which $(gcovr) >/dev/null || (echo ">>> Please install gcovr (make setup)"; exit 1)
-	@if [ ! -d $(f_coverage) ] ; then $(MAKE) coverage-setup ; fi
+	$(call ensure_setup,$(f_coverage),Debug,coverage-setup)
 	$(call ClearTestsIn,$(f_coverage))
 	@cmake --build $(f_coverage) -t $(test_targets) --parallel $(JOBS)
 	@echo ">>> Running instrumented tests..."
