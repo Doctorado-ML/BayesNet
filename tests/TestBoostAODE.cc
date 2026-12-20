@@ -98,15 +98,18 @@ TEST_CASE("Voting vs proba", "[BoostAODE]")
 TEST_CASE("Order asc, desc & random", "[BoostAODE]")
 {
     auto raw = RawDatasets("glass", true);
-    std::map<std::string, double> scores{ {"asc", 0.83644861}, {"desc", 0.84579438}, {"rand", 0.850467265} };
+    std::map<std::string, double> scores{ {"asc", 0.83644861}, {"desc", 0.84579438}, {"rand", 0.841121495} };
     for (const std::string& order : { "asc", "desc", "rand" }) {
         auto clf = bayesnet::BoostAODE();
-        clf.setHyperparameters({
+        nlohmann::json hyperparameters = {
             {"order", order},
             {"bisection", false},
             {"maxTolerance", 1},
             {"convergence", false},
-            });
+            };
+        // order = "rand" needs a seed
+        if (order == "rand") hyperparameters["seed"] = 1;
+        clf.setHyperparameters(hyperparameters);
         clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
         auto score = clf.score(raw.Xv, raw.yv);
         auto scoret = clf.score(raw.Xt, raw.yt);

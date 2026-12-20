@@ -463,7 +463,7 @@ TEST_CASE("Golden regression of the boosting hyperparameters", "[Golden]")
         {"convergence_best", {{"convergence_best", true}}},
         {"no_bisection", {{"bisection", false}}},
         {"order_asc", {{"order", "asc"}}},
-        {"order_rand", {{"order", "rand"}}},
+        {"order_rand", {{"order", "rand"}, {"seed", 1}}},
         {"predict_voting", {{"predict_voting", true}}},
         {"samme", {{"adaboost", "SAMME"}}},
         {"weight_update_adaboost", {{"weight_update", "AdaBoost"}}},

@@ -9,7 +9,7 @@ make test opt="-s"                          # verbose
 build_Debug/tests/TestBayesNet "[Models]"   # one category
 ```
 
-Categories: `[A2DE] [BoostA2DE] [BoostAODE] [XSPODE] [XSPnDE] [XBAODE] [XBA2DE] [XA1DE] [XA2DE] [Classifier] [Ensemble] [FeatureSelection] [Metrics] [Models] [Modules] [Network] [Node] [MST] [Threads] [Golden] [Oracle] [Smoothing] [Refit] [Counts]`.
+Categories: `[A2DE] [BoostA2DE] [BoostAODE] [XSPODE] [XSPnDE] [XBAODE] [XBA2DE] [XA1DE] [XA2DE] [Classifier] [Ensemble] [FeatureSelection] [Metrics] [Models] [Modules] [Network] [Node] [MST] [Threads] [Golden] [Oracle] [Smoothing] [Refit] [Counts] [Fingerprint] [Seed]`.
 
 ## Sanitizers
 

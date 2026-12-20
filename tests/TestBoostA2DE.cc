@@ -103,16 +103,19 @@ TEST_CASE("Order asc, desc & random", "[BoostA2DE]")
 {
     auto raw = RawDatasets("glass", true);
     std::map<std::string, double> scores{
-        {"asc", 0.855140209f }, { "desc", 0.82710278f }, { "rand", 0.84579438f }
+        {"asc", 0.855140209f }, { "desc", 0.82710278f }, { "rand", 0.855140209f }
     };
     for (const std::string& order : { "asc", "desc", "rand" }) {
         auto clf = bayesnet::BoostA2DE();
-        clf.setHyperparameters({
+        nlohmann::json hyperparameters = {
             {"order", order},
             {"bisection", false},
             {"maxTolerance", 1},
             {"convergence", false},
-            });
+            };
+        // order = "rand" needs a seed
+        if (order == "rand") hyperparameters["seed"] = 1;
+        clf.setHyperparameters(hyperparameters);
         clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
         auto score = clf.score(raw.Xv, raw.yv);
         auto scoret = clf.score(raw.Xt, raw.yt);

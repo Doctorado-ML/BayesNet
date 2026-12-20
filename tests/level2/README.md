@@ -8,7 +8,7 @@ Heavy checks of the 2.0.0 development. They need the datasets and the results of
 |---|---|
 | `protocol.cc` | Repeats the protocol of the experiment with a model of this tree: 5 seeds (42, 123, 456, 789, 1024) by 5 stratified folds, `pkilog` discretization fitted on the train of every fold. Writes the accuracy of every fold |
 | `CMakeLists.txt`, `build.sh` | Build `build_Level2/protocol` in Release, with the library compiled from this tree |
-| `run_boosting.sh` | Runs the six boosting series (S3 to S8) on the given datasets with `ADDITIVE` alpha = 1 |
+| `run_boosting.sh` | Runs the boosting series (S3 to S8) on the given datasets with `ADDITIVE` alpha = 1. S7 (`order: "rand"`) is left out: since 2.0.0 it needs a seed and cannot give what the second execution gave (R4) |
 | `compare.py` | Compares every fold with the second execution of the experiment. It ends with an error if any fold differs |
 | `run_aode.sh` | Runs `XA1DE` on the given datasets in three ways: `legacy` (`ADDITIVE` with alpha = 1 / N of the fold, no frequency limit: the 1.5.1), `norm` (alpha = 1, no limit) and `default` (alpha = 1, limit of 1) |
 | `compare_aode.py` | Compares `legacy` with series S1 of the second execution and `norm` with the AODE with normalized weights of the audit (`tests/data/audit/contrafactual-aode.json`), and counts the folds that the default limit changes |

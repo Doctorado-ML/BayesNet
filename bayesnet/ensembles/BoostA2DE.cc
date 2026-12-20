@@ -91,7 +91,8 @@ namespace bayesnet {
         // validation error is not decreasing
         // run out of features
         bool ascending = order_algorithm == Orders.ASC;
-        std::mt19937 g{ 173 };
+        // The seed of order = "rand": the hyperparameter seed and the fingerprint of the data
+        auto g = orderGenerator();
         std::vector<std::pair<int, int>> pairSelection;
         std::set<std::pair<int, int>> pairsUsed;
         while (!finished) {

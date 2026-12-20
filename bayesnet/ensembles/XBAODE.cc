@@ -78,7 +78,8 @@ namespace bayesnet {
         // validation error is not decreasing
         // run out of features
         bool ascending = order_algorithm == bayesnet::Orders.ASC;
-        std::mt19937 g{ 173 };
+        // The seed of order = "rand": the hyperparameter seed and the fingerprint of the data
+        auto g = orderGenerator();
         while (!finished) {
             // Step 1: Build ranking with mutual information
             auto featureSelection = metrics.SelectKBestWeighted(weights_, ascending, n); // Get all the features sorted
