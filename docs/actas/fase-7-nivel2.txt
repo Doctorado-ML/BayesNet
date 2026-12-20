@@ -1,0 +1,250 @@
+== boosting (job 314521) ==
+series dataset                      model   hyperparameters      smoothing        folds=  max|dif|  seconds
+S3     cardiotocography             XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00      8.1
+S3     hill-valley                  XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     23.1
+S3     jasmine                      XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     45.8
+S3     kr-vs-kp                     XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     14.9
+S3     qsar-biodeg                  XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     14.4
+S3     satimage                     XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     25.9
+S3     scene                        XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     22.8
+S3     semeion                      XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     37.0
+S3     spambase                     XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     24.8
+S3     splice                       XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     15.1
+S3     steel-plates-fault           XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     10.0
+S3     texture                      XBAODE  {}                   ADDITIVE(1)      25/25   0.0e+00     17.8
+S4     cardiotocography             XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     11.5
+S4     hill-valley                  XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     17.8
+S4     jasmine                      XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     75.2
+S4     kr-vs-kp                     XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     25.8
+S4     qsar-biodeg                  XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     11.1
+S4     satimage                     XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     98.0
+S4     scene                        XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     74.8
+S4     semeion                      XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     97.4
+S4     spambase                     XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     39.3
+S4     splice                       XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     43.8
+S4     steel-plates-fault           XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     12.2
+S4     texture                      XBA2DE  {}                   ADDITIVE(1)      25/25   0.0e+00     38.4
+S5     cardiotocography             XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     13.4
+S5     hill-valley                  XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     20.4
+S5     jasmine                      XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00    108.1
+S5     kr-vs-kp                     XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     26.7
+S5     qsar-biodeg                  XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     11.6
+S5     satimage                     XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00    109.4
+S5     scene                        XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     93.5
+S5     semeion                      XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00    106.5
+S5     spambase                     XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     31.6
+S5     splice                       XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     24.2
+S5     steel-plates-fault           XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     11.9
+S5     texture                      XBA2DE  {"beta": 0}          ADDITIVE(1)      25/25   0.0e+00     26.7
+S6     cardiotocography             XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     75.5
+S6     hill-valley                  XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     19.9
+S6     jasmine                      XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     74.9
+S6     kr-vs-kp                     XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     20.2
+S6     qsar-biodeg                  XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     16.0
+S6     satimage                     XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00    153.2
+S6     scene                        XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     58.8
+S6     semeion                      XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     84.2
+S6     spambase                     XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     32.9
+S6     splice                       XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     57.3
+S6     steel-plates-fault           XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     61.3
+S6     texture                      XBA2DE  {"beta": 5}          ADDITIVE(1)      25/25   0.0e+00     37.1
+S8     cardiotocography             XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     18.8
+S8     hill-valley                  XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     11.8
+S8     jasmine                      XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     18.0
+S8     kr-vs-kp                     XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00      7.1
+S8     qsar-biodeg                  XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     20.2
+S8     satimage                     XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00    110.7
+S8     scene                        XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00    228.1
+S8     semeion                      XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     69.2
+S8     spambase                     XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     32.7
+S8     splice                       XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     18.7
+S8     steel-plates-fault           XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     30.3
+S8     texture                      XBA2DE  {"weightless": true} ADDITIVE(1)      25/25   0.0e+00     97.9
+
+bayesnet 2.0.0: 1500 of 1500 folds identical to the second execution
+exit 0
+
+== XA1DE (job 314522) ==
+dataset                      | legacy = S1 of E2 | norm = audit | default = norm | accuracy legacy  norm    default
+bioresponse                  |       25/25       |    25/25     |     25/25      |          0.7408 0.7465 0.7465
+cardiotocography             |       25/25       |    25/25     |     25/25      |          0.9940 0.9845 0.9845
+cnae-9                       |       25/25       |    25/25     |     25/25      |          0.9515 0.9457 0.9457
+connect-4                    |       25/25       |    25/25     |     25/25      |          0.7576 0.7566 0.7566
+dna                          |       25/25       |    25/25     |     25/25      |          0.9514 0.9482 0.9482
+dota2                        |       25/25       |    25/25     |     25/25      |          0.5991 0.5992 0.5992
+first-order-theorem-proving  |       25/25       |    25/25     |     25/25      |          0.4856 0.5068 0.5068
+gas-drift                    |       25/25       |    25/25     |     25/25      |          0.9788 0.9752 0.9752
+gesture-phase                |       25/25       |    25/25     |     25/25      |          0.5438 0.5503 0.5503
+har                          |       25/25       |    25/25     |     25/25      |          0.9594 0.9511 0.9511
+hill-valley                  |       25/25       |    25/25     |     25/25      |          0.5099 0.5243 0.5243
+indian-pines                 |       25/25       |    25/25     |     25/25      |          0.8070 0.8096 0.8096
+isolet                       |       25/25       |    25/25     |     25/25      |          0.9152 0.9128 0.9128
+jannis                       |       25/25       |    25/25     |     25/25      |          0.6105 0.6154 0.6154
+jasmine                      |       25/25       |    25/25     |     25/25      |          0.7893 0.7917 0.7917
+kr-vs-kp                     |       25/25       |    25/25     |     25/25      |          0.9134 0.9096 0.9096
+madeline                     |       25/25       |    25/25     |     25/25      |          0.6827 0.6827 0.6827
+madelon                      |       25/25       |    25/25     |     25/25      |          0.6292 0.6316 0.6316
+meta_stream_intervals        |       25/25       |    25/25     |     25/25      |          0.9438 0.9269 0.9269
+mfeat-factors                |       25/25       |    25/25     |     25/25      |          0.9548 0.9614 0.9614
+mfeat-karhunen               |       25/25       |    25/25     |     25/25      |          0.9439 0.9466 0.9466
+miniboone                    |       25/25       |    25/25     |     25/25      |          0.8838 0.8839 0.8839
+musk                         |       25/25       |    25/25     |     25/25      |          0.9329 0.8953 0.8953
+naticusdroid                 |       25/25       |    25/25     |     25/25      |          0.9301 0.9285 0.9285
+nomao                        |       25/25       |    25/25     |     25/25      |          0.9361 0.9352 0.9352
+optdigits                    |       25/25       |    25/25     |     25/25      |          0.9637 0.9667 0.9667
+otto                         |       25/25       |    25/25     |     25/25      |          0.7192 0.7189 0.7189
+philippine                   |       25/25       |    25/25     |     25/25      |          0.7089 0.7100 0.7100
+phishing-websites            |       25/25       |    25/25     |     25/25      |          0.9328 0.9314 0.9314
+qsar-biodeg                  |       25/25       |    25/25     |     25/25      |          0.8474 0.8540 0.8540
+satimage                     |       25/25       |    25/25     |     25/25      |          0.8767 0.8842 0.8842
+scene                        |       25/25       |    25/25     |     25/25      |          0.8898 0.8558 0.8558
+semeion                      |       25/25       |    25/25     |     25/25      |          0.9355 0.9344 0.9344
+spambase                     |       25/25       |    25/25     |     25/25      |          0.9384 0.9358 0.9358
+splice                       |       25/25       |    25/25     |     25/25      |          0.9641 0.9606 0.9606
+steel-plates-fault           |       25/25       |    25/25     |     25/25      |          0.9113 0.8583 0.8583
+texture                      |       25/25       |    25/25     |     25/25      |          0.9595 0.9495 0.9495
+usps                         |       25/25       |    25/25     |     25/25      |          0.9414 0.9282 0.9282
+volkert                      |       25/25       |    25/25     |     25/25      |          0.5292 0.5369 0.5369
+waveform-5000                |       25/25       |    25/25     |     25/25      |          0.8412 0.8422 0.8422
+
+legacy:  1000 of 1000 folds identical to S1 of the second execution
+norm:    1000 of 1000 folds identical to the AODE with normalized weights of the audit
+default: 1000 of 1000 folds keep the accuracy of norm with the frequency limit of 1
+exit 0
+
+== XA1DE against Weka (job 314523) ==
+otto                         1024    4  12378 |  2.4e-14      0 |         0.7219 0.7219
+hill-valley                    42    0    242 |  2.1e-14      0 |         0.5702 0.5702
+hill-valley                  1024    4    244 |  2.4e-14      0 |         0.4713 0.4713
+dota2                          42    0  20589 |  2.4e-14      0 |         0.6018 0.6018
+dota2                        1024    4  20589 |  1.5e-14      0 |         0.5980 0.5980
+nomao                          42    0   6893 |  3.5e-14      0 |         0.9347 0.9347
+nomao                        1024    4   6893 |  3.6e-14      0 |         0.9347 0.9347
+jasmine                        42    0    597 |  2.2e-14      0 |         0.7822 0.7822
+jasmine                      1024    4    597 |  1.7e-14      0 |         0.7906 0.7906
+dna                            42    0    637 |  1.1e-14      0 |         0.9560 0.9560
+dna                          1024    4    637 |  2.7e-14      0 |         0.9529 0.9529
+meta_stream_intervals          42    0   9031 |  2.8e-14      0 |         0.9193 0.9193
+meta_stream_intervals        1024    4   9034 |  1.5e-14      0 |         0.9221 0.9221
+gas-drift                      42    0   2781 |  4.8e-14      0 |         0.9748 0.9748
+gas-drift                    1024    4   2781 |  6.0e-14      0 |         0.9727 0.9727
+musk                           42    0   1320 |  1.1e-13      0 |         0.8970 0.8970
+musk                         1024    4   1319 |  4.3e-14      0 |         0.9204 0.9204
+semeion                        42    0    320 |  1.3e-13      0 |         0.9219 0.9219
+semeion                      1024    4    316 |  8.1e-14      0 |         0.9494 0.9494
+bioresponse                    42    0    686 |  4.7e-13      0 |         0.7157 0.7157
+bioresponse                  1024    4    687 |  4.5e-13      0 |         0.7293 0.7293
+madeline                       42    0    628 |  3.0e-13      0 |         0.6863 0.6863
+madeline                     1024    4    627 |  1.9e-13      0 |         0.6715 0.6715
+scene                          42    0    481 |  1.8e-13      0 |         0.8628 0.8628
+scene                        1024    4    482 |  3.2e-13      0 |         0.8755 0.8755
+volkert                        42    0  11661 |  8.0e-14      0 |         0.5324 0.5324
+volkert                      1024    4  11661 |  1.1e-13      0 |         0.5336 0.5336
+philippine                     42    0   1167 |  3.9e-13      0 |         0.7009 0.7009
+philippine                   1024    4   1166 |  2.7e-13      0 |         0.7204 0.7204
+mfeat-factors                  42    0    400 |  1.0e-13      0 |         0.9750 0.9750
+mfeat-factors                1024    4    400 |  7.9e-14      0 |         0.9650 0.9650
+cnae-9                         42    0    216 |  7.4e-14      0 |         0.9676 0.9676
+cnae-9                       1024    4    216 |  4.4e-14      0 |         0.9583 0.9583
+indian-pines                   42    0   1828 |  5.4e-14      0 |         0.8091 0.8091
+indian-pines                 1024    4   1828 |  8.0e-14      0 |         0.8047 0.8047
+usps                           42    0   1863 |  3.3e-13      0 |         0.9415 0.9415
+usps                         1024    4   1861 |  1.5e-13      0 |         0.9430 0.9430
+madelon                        42    0    520 |  8.5e-13      0 |         0.6327 0.6327
+madelon                      1024    4    520 |  9.7e-13      0 |         0.6173 0.6173
+isolet                         42    0   1560 |  9.4e-13      0 |         0.9064 0.9064
+isolet                       1024    4   1559 |  8.1e-13      0 |         0.9192 0.9192
+har                            42    0   2058 |  3.8e-13      0 |         0.9597 0.9597
+har                          1024    4   2059 |  4.4e-13      0 |         0.9519 0.9519
+
+80 folds of 40 datasets, 298323 instances: 0 different predictions, largest difference of probability 9.7e-13
+
+== XA2DE (jobs 314525, 314526, 314527) ==
+dataset                      | posterior = S2 of E2 | webb = audit | default = webb | accuracy posterior webb   default
+bioresponse                  |        25/25         |    25/25     |     25/25      |             0.6988 0.7748 0.7748
+cardiotocography             |        25/25         |    25/25     |     25/25      |             0.9872 0.9761 0.9761
+cnae-9                       |        25/25         |    25/25     |     25/25      |             0.9459 0.9456 0.9456
+connect-4                    |        25/25         |    25/25     |     25/25      |             0.7440 0.7671 0.7671
+dna                          |        25/25         |    25/25     |     25/25      |             0.9439 0.9485 0.9485
+dota2                        |        25/25         |    25/25     |     25/25      |             0.5991 0.5997 0.5997
+first-order-theorem-proving  |        25/25         |    25/25     |     25/25      |             0.5580 0.5736 0.5736
+gas-drift                    |        25/25         |    25/25     |     25/25      |             0.9849 0.9868 0.9868
+gesture-phase                |        25/25         |    25/25     |     25/25      |             0.6150 0.6379 0.6379
+hill-valley                  |        25/25         |    25/25     |     25/25      |             0.5454 0.5374 0.5374
+indian-pines                 |        25/25         |    25/25     |     25/25      |             0.8415 0.8643 0.8643
+jannis                       |        25/25         |    25/25     |     25/25      |             0.6345 0.6623 0.6623
+jasmine                      |        25/25         |    25/25     |     25/25      |             0.7592 0.7981 0.7981
+kr-vs-kp                     |        25/25         |    25/25     |     25/25      |             0.9126 0.9296 0.9296
+madeline                     |        25/25         |    25/25     |     25/25      |             0.6292 0.6770 0.6770
+madelon                      |        25/25         |    25/25     |     25/25      |             0.6122 0.6275 0.6275
+meta_stream_intervals        |        25/25         |    25/25     |     25/25      |             0.9332 0.9691 0.9691
+mfeat-factors                |        25/25         |    25/25     |     25/25      |             0.9600 0.9612 0.9612
+mfeat-karhunen               |        25/25         |    25/25     |     25/25      |             0.9411 0.9443 0.9443
+miniboone                    |        25/25         |    25/25     |     25/25      |             0.9010 0.9133 0.9133
+musk                         |        25/25         |    25/25     |     25/25      |             0.9480 0.9561 0.9561
+naticusdroid                 |        25/25         |    25/25     |     25/25      |             0.9252 0.9342 0.9342
+nomao                        |        25/25         |    25/25     |     25/25      |             0.9309 0.9534 0.9534
+optdigits                    |        25/25         |    25/25     |     25/25      |             0.9495 0.9679 0.9679
+otto                         |        25/25         |    25/25     |     25/25      |             0.6866 0.7535 0.7535
+philippine                   |        25/25         |    25/25     |     25/25      |             0.6988 0.7378 0.7378
+phishing-websites            |        25/25         |    25/25     |     25/25      |             0.9367 0.9377 0.9377
+qsar-biodeg                  |        25/25         |    25/25     |     25/25      |             0.8468 0.8682 0.8682
+satimage                     |        25/25         |    25/25     |     25/25      |             0.8968 0.8974 0.8974
+scene                        |        25/25         |    25/25     |     25/25      |             0.8755 0.9116 0.9116
+semeion                      |        25/25         |    25/25     |     25/25      |             0.9064 0.9521 0.9521
+spambase                     |        25/25         |    25/25     |     25/25      |             0.9134 0.9425 0.9425
+splice                       |        25/25         |    25/25     |     25/25      |             0.9482 0.9627 0.9627
+steel-plates-fault           |        25/25         |    25/25     |     25/25      |             0.8752 0.8549 0.8549
+texture                      |        25/25         |    25/25     |     25/25      |             0.9585 0.9577 0.9577
+usps                         |        25/25         |    25/25     |     25/25      |             0.9193 0.9330 0.9330
+volkert                      |        25/25         |    25/25     |     25/25      |             0.5446 0.6226 0.6226
+waveform-5000                |        25/25         |    25/25     |     25/25      |             0.8202 0.8328 0.8328
+
+posterior: 950 of 950 folds identical to S2 of the second execution
+webb:      950 of 950 folds identical to the A2DE of Webb of the audit
+default:   950 of 950 folds keep the accuracy of webb with the frequency limit of 1
+exit 0
+
+== XA2DE against Weka (job 314524) ==
+gesture-phase                  42    0   1975 |  2.6e-14      0 |         0.6380 0.6380
+gesture-phase                1024    4   1975 |  2.2e-14      0 |         0.6263 0.6263
+first-order-theorem-proving    42    0   1223 |  3.6e-14      0 |         0.5699 0.5699
+first-order-theorem-proving  1024    4   1223 |  3.5e-14      0 |         0.5904 0.5904
+qsar-biodeg                    42    0    210 |  4.4e-15      0 |         0.8333 0.8333
+qsar-biodeg                  1024    4    211 |  1.2e-14      0 |         0.8863 0.8863
+cardiotocography               42    0    424 |  1.1e-14      0 |         0.9340 0.9340
+cardiotocography             1024    4    427 |  9.2e-15      0 |         0.9578 0.9578
+naticusdroid                   42    0   1499 |  7.0e-14      0 |         0.9286 0.9286
+naticusdroid                 1024    4   1498 |  3.1e-14      0 |         0.9419 0.9419
+connect-4                      42    0  13511 |  1.9e-14      0 |         0.7699 0.7699
+connect-4                    1024    4  13512 |  2.6e-14      0 |         0.7721 0.7721
+jannis                         42    0  16748 |  5.9e-14      0 |         0.6554 0.6554
+jannis                       1024    4  16746 |  5.6e-14      0 |         0.6503 0.6503
+miniboone                      42    0  26013 |  5.7e-14      0 |         0.9141 0.9141
+miniboone                    1024    4  26012 |  5.3e-14      0 |         0.9108 0.9108
+otto                           42    0  12374 |  6.9e-14      0 |         0.7578 0.7578
+otto                         1024    4  12378 |  4.1e-14      0 |         0.7586 0.7586
+hill-valley                    42    0    242 |  2.0e-13      0 |         0.5661 0.5661
+hill-valley                  1024    4    244 |  1.9e-13      0 |         0.5656 0.5656
+dota2                          42    0  20589 |  7.4e-14      0 |         0.6017 0.6017
+dota2                        1024    4  20589 |  5.6e-14      0 |         0.5973 0.5973
+nomao                          42    0   6893 |  2.3e-13      0 |         0.9559 0.9559
+nomao                        1024    4   6893 |  1.9e-13      0 |         0.9553 0.9553
+jasmine                        42    0    597 |  6.5e-14      0 |         0.7822 0.7822
+jasmine                      1024    4    597 |  6.7e-14      0 |         0.7923 0.7923
+dna                            42    0    637 |  5.7e-14      0 |         0.9545 0.9545
+dna                          1024    4    637 |  1.3e-13      0 |         0.9576 0.9576
+
+48 folds of 24 datasets, 225287 instances: 0 different predictions, largest difference of probability 2.3e-13
+
+== har (job 314528) ==
+webb  ADDITIVE(1)    {"min_frequency": 0}   folds= 25/25  accuracy 0.9657 (audit 0.9657)  peak 233.2 GiB  5941 s
+weka  M_ESTIMATE(1)  {}                     folds= 25/25  accuracy 0.9784 (audit 0.9784)  peak 233.2 GiB  4997 s
+har: 50 of 50 folds identical to the audit
+exit 0
+2026-12-20 20:29:36 node n012 job 314528 cpus 64; x86_64-conda-linux-gnu-c++ (conda-forge gcc 14.3.0-2) 14.3.0
+2026-12-20 20:31:44 start webb har
+2026-12-20 22:10:54 end webb har VmHWM:	244512980 kB
+2026-12-20 22:10:54 start weka har
+2026-12-20 23:34:16 end weka har VmHWM:	244508824 kB
+2026-12-20 23:34:16 done
