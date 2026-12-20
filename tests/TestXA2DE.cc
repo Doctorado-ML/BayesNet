@@ -329,3 +329,21 @@ TEST_CASE("XA2DE: the min_frequency hyperparameter", "[XA2DE]")
     REQUIRE_THROWS_AS(bad.setHyperparameters({ {"min_frequency", true} }), std::invalid_argument);
     REQUIRE_THROWS_WITH(bad.setHyperparameters({ {"min_frequency", -1} }), "Invalid min_frequency: -1. It must be an integer, 0 or greater");
 }
+
+TEST_CASE("XA2DE: not fitted, and what it has nothing to say about", "[XA2DE]")
+{
+    auto raw = RawDatasets("iris", true);
+    auto clf = bayesnet::XA2DE();
+    // Before fitting it does not predict
+    REQUIRE_THROWS_AS(clf.predict(raw.Xv), std::logic_error);
+    REQUIRE_THROWS_AS(clf.predict_proba(raw.Xv), std::logic_error);
+    REQUIRE_THROWS_WITH(clf.predict(raw.Xv), "Classifier has not been fitted");
+    clf.fit(raw.Xv, raw.yv, raw.features, raw.className, raw.states, raw.smoothing);
+    // It is not a network: no nodes to show, no order and no tables to dump
+    REQUIRE(clf.show().empty());
+    REQUIRE(clf.topological_order().empty());
+    REQUIRE(clf.dump_cpt().empty());
+    REQUIRE(clf.graph("XA2DE").empty());
+    REQUIRE(clf.getNotes().empty());
+    REQUIRE(clf.getStatus() == bayesnet::NORMAL);
+}

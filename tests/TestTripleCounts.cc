@@ -224,6 +224,9 @@ TEST_CASE("Triple counts: few features, refit and wrong data", "[Counts]")
         y[3] = 0;
         REQUIRE_THROWS_AS(counts.fit(X, y, { 2, 2 }, 2), std::invalid_argument);
         REQUIRE_THROWS_AS(counts.fit(X, y, { 2, 0, 2 }, 2), std::invalid_argument);
+        // No classes
+        REQUIRE_THROWS_AS(counts.fit(X, y, { 2, 2, 2 }, 0), std::invalid_argument);
+        REQUIRE_THROWS_AS(counts.fit(X, y, { 2, 2, 2 }, -1), std::invalid_argument);
         y.pop_back();
         REQUIRE_THROWS_AS(counts.fit(X, y, { 2, 2, 2 }, 2), std::invalid_argument);
         // The same feature twice is not a pair or a triple
