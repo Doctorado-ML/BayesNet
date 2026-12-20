@@ -75,6 +75,7 @@ make conan-clean
 - Refit: a model fitted again answers as a new one
 - Seed: the seed of `order: "rand"` in the boosting ensembles, mandatory and combined with the fingerprint of the training data
 - Fingerprint: the fingerprint of a training set, the same on every platform (`bayesnet/utils/Fingerprint.h`)
+- Sizes: tables of more than 2^31 cells in `Xaode`, `XSpode` and `XSp2de`, and the error when a model does not fit in memory
 - Counts: the integer counts of the A2DE engine, one table per triple of features (`TripleCounts`)
 - Golden: regression net against stored values, those of 1.5.1 except where 2.0.0 changes a result on purpose (`tests/data/golden`, see `tests/README.md`). Regenerate with `make golden` only when a change of behaviour is intended, in a commit of its own
 

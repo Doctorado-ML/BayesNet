@@ -76,7 +76,7 @@ namespace bayesnet {
         //   childVal, spVal, c => the data.
         std::vector<double> childCounts_;
         std::vector<double> childProbs_;
-        std::vector<int>    childOffsets_;
+        std::vector<long>   childOffsets_; // 64 bits (BayesNet#60)
 
         // Smoothing strategy chosen at fit time; the actual per-cell pseudocount
         // is derived from it and the table cardinality (see smoothingPseudocount).

@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: MIT
 // ***************************************************************
 
+#include "bayesnet/utils/Memory.h"
 #include "XSP2DE.h"
 #include <pthread.h>   // for pthread_setname_np on linux
 #include <cassert>
@@ -107,14 +108,16 @@ void XSp2de::buildModel(const torch::Tensor &weights)
   sp2FeatureCounts_.assign(states_[superParent2_] * statesClass_, 0.0);
 
   // Joint superparents -> p(sp1Val, sp2Val | c)
-  spPairCounts_.assign(states_[superParent1_] * states_[superParent2_] * statesClass_, 0.0);
+  spPairCounts_.assign(static_cast<size_t>(states_[superParent1_]) * states_[superParent2_] * statesClass_, 0.0);
 
   // For child features, we store p(childVal | c, sp1Val, sp2Val).
   // childCounts_ will hold raw counts. We’ll gather them in one big vector.
   // We need an offset for each feature.
   childOffsets_.assign(nFeatures_, -1);
 
-  int totalSize = 0;
+  // In 64 bits: with a few hundred features or states the cells of the
+  // children exceed the range of an int (BayesNet#60)
+  long totalSize = 0;
   for (int f = 0; f < nFeatures_; f++) {
     if (f == superParent1_ || f == superParent2_) {
       // skip the superparents
@@ -125,9 +128,18 @@ void XSp2de::buildModel(const torch::Tensor &weights)
     // block size for a single child f: states_[f] * statesClass_ 
     //                               * states_[superParent1_] 
     //                               * states_[superParent2_].
-    totalSize += (states_[f] * statesClass_ 
-                  * states_[superParent1_] 
+    totalSize += (static_cast<long>(states_[f]) * statesClass_
+                  * states_[superParent1_]
                   * states_[superParent2_]);
+  }
+  // The counts and the probabilities of the children are both alive while
+  // fitting: if they do not fit, say so before reserving them
+  const size_t needed = 2 * static_cast<size_t>(totalSize) * sizeof(double);
+  const size_t available = physicalMemory();
+  if (available > 0 && needed > available) {
+    throw std::runtime_error("XSp2de: the model with the superparents " + std::to_string(superParent1_) + " and "
+        + std::to_string(superParent2_) + ", of " + std::to_string(nFeatures_) + " features and " + std::to_string(statesClass_)
+        + " classes, needs " + memoryText(needed) + " and the physical memory of this machine is " + memoryText(available));
   }
   childCounts_.assign(totalSize, 0.0);
 }
@@ -192,18 +204,18 @@ void XSp2de::addSample(const std::vector<int> &instance, double weight)
       continue;
 
     int childVal = instance[f];
-    int offset = childOffsets_[f];
+    long offset = childOffsets_[f];
     // block layout: 
     //    offset + (sp1Val*(states_[sp2_]* states_[f]* statesClass_)) 
     //            + (sp2Val*(states_[f]* statesClass_)) 
     //            + childVal*(statesClass_) 
     //            + c
-    int blockSizeSp2 = states_[superParent2_] 
-                       * states_[f] 
+    long blockSizeSp2 = static_cast<long>(states_[superParent2_])
+                       * states_[f]
                        * statesClass_;
-    int blockSizeChild = states_[f] * statesClass_;
+    long blockSizeChild = static_cast<long>(states_[f]) * statesClass_;
 
-    int idx = offset 
+    long idx = offset 
             + sp1Val*blockSizeSp2 
             + sp2Val*blockSizeChild 
             + childVal*statesClass_ 
@@ -290,7 +302,7 @@ void XSp2de::computeProbabilities()
   for (int v1 = 0; v1 < sp1Card; v1++) {
     for (int v2 = 0; v2 < sp2Card; v2++) {
       for (int c = 0; c < statesClass_; c++) {
-        int idx = (v1 * sp2Card + v2) * statesClass_ + c;
+        long idx = (static_cast<long>(v1) * sp2Card + v2) * statesClass_ + c;
         double num = spPairCounts_[idx] + aPair;
         double denom = (jointRoot_ ? totalCount : classCounts_[c]) + aPair * rootCard;
         spPairProbs_[idx] = (denom <= 0.0 ? 0.0 : num / denom);
@@ -300,7 +312,7 @@ void XSp2de::computeProbabilities()
 
   // p(childVal| c, sp1Val, sp2Val)
   childProbs_.resize(childCounts_.size());
-  int offset = 0;
+  long offset = 0;
   for (int f = 0; f < nFeatures_; f++) {
     if (f == superParent1_ || f == superParent2_)
       continue;
@@ -309,14 +321,14 @@ void XSp2de::computeProbabilities()
     int sp1Card_ = states_[superParent1_];
     int sp2Card_ = states_[superParent2_];
     double aChild = smoothingPseudocount(fCard);
-    int childBlockSizeSp2 = sp2Card_ * fCard * statesClass_;
-    int childBlockSizeF   = fCard * statesClass_;
+    long childBlockSizeSp2 = static_cast<long>(sp2Card_) * fCard * statesClass_;
+    long childBlockSizeF   = static_cast<long>(fCard) * statesClass_;
 
-    int blockSize = fCard * sp1Card_ * sp2Card_ * statesClass_;
+    long blockSize = static_cast<long>(fCard) * sp1Card_ * sp2Card_ * statesClass_;
     std::vector<double> sumSp1Sp2C(statesClass_);
     for (int sp1Val = 0; sp1Val < sp1Card_; sp1Val++) {
       for (int sp2Val = 0; sp2Val < sp2Card_; sp2Val++) {
-        int base = offset
+        long base = offset
                  + sp1Val*childBlockSizeSp2
                  + sp2Val*childBlockSizeF;
         // The denominator is the count of (sp1Val,sp2Val,c), i.e. the child
@@ -332,7 +344,7 @@ void XSp2de::computeProbabilities()
         for (int childVal = 0; childVal < fCard; childVal++) {
           for (int c = 0; c < statesClass_; c++) {
             // index in childCounts_
-            int idx = base + childVal*statesClass_ + c;
+            long idx = base + childVal*statesClass_ + c;
             double num = childCounts_[idx] + aChild;
             double denom = sumSp1Sp2C[c] + aChild * fCard;
             childProbs_[idx] = (denom <= 0.0 ? 0.0 : num / denom);
@@ -389,7 +401,7 @@ size_t XSp2de::estimateFootprint(const std::vector<int> &states, int statesClass
 
   const size_t d = sizeof(double);
   size_t total = sizeof(XSp2de);
-  total += 2 * nFeatures * sizeof(int);        // states_, childOffsets_
+  total += nFeatures * (sizeof(int) + sizeof(long)); // states_, childOffsets_
   total += 2 * c * d;                          // classCounts_, classPriors_
   total += 2 * s1 * c * d;                     // sp1FeatureCounts_/Probs_
   total += 2 * s2 * c * d;                     // sp2FeatureCounts_/Probs_
@@ -434,7 +446,7 @@ std::vector<double> XSp2de::predict_proba(const std::vector<int> &instance) cons
   }
 
   // + sum over child features f of log p(x_f | c, sp1Val, sp2Val)
-  int offset = 0;
+  long offset = 0;
   for (int f = 0; f < nFeatures_; f++) {
     if (f == superParent1_ || f == superParent2_)
       continue;
@@ -443,18 +455,18 @@ std::vector<double> XSp2de::predict_proba(const std::vector<int> &instance) cons
     int fCard = states_[f];
     int sp1Card = states_[superParent1_];
     int sp2Card = states_[superParent2_];
-    int blockSizeSp2 = sp2Card * fCard * statesClass_;
-    int blockSizeF   = fCard * statesClass_;
+    long blockSizeSp2 = static_cast<long>(sp2Card) * fCard * statesClass_;
+    long blockSizeF   = static_cast<long>(fCard) * statesClass_;
 
     // base index for childProbs_ for this child and sp1Val, sp2Val
-    int base = offset
+    long base = offset
              + sp1Val*blockSizeSp2
              + sp2Val*blockSizeF
              + valF*statesClass_;
     for (int c = 0; c < statesClass_; c++) {
       logProbs[c] += std::log(childProbs_[base + c]);
     }
-    offset += (fCard * sp1Card * sp2Card * statesClass_);
+    offset += (static_cast<long>(fCard) * sp1Card * sp2Card * statesClass_);
   }
 
   // Normalize with log-sum-exp.

@@ -99,7 +99,7 @@ class XSp2de : public Classifier {
     std::vector<double> spPairCounts_, spPairProbs_;
     // childOffsets_[f] will be the offset into childCounts_ for feature f.
     // If f is either superParent1 or superParent2, childOffsets_[f] = -1
-    std::vector<int> childOffsets_;
+    std::vector<long> childOffsets_; // 64 bits: the cells of the children exceed an int (BayesNet#60)
     // For each child f, we store p(x_f | c, sp1Val, sp2Val).  We'll store the raw
     // counts in childCounts_, and the probabilities in childProbs_, with a
     // dimension block of size: states_[f]* statesClass_* states_[sp1]* states_[sp2].

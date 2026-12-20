@@ -251,3 +251,6 @@ them:
   first fit.
 - The notes of the boosting ensembles piled up from one fit to the next.
 - `XA1DE` with `CESTNIK` did not smooth at all.
+- `XA1DE`, `XSPODE` and `XSP2DE` computed the sizes of their tables in 32 bits:
+  over 2^31 - 1 cells the size reserved was wrong. A model that does not fit in
+  the memory of the machine now says so with a `std::runtime_error`.
