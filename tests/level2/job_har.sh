@@ -1,20 +1,26 @@
 #!/bin/bash
 #SBATCH --partition=cpu-2026.1
 #SBATCH --nodelist=n013
-#SBATCH --exclusive
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=384
+#SBATCH --cpus-per-task=96
+#SBATCH --mem=290000M
 #SBATCH --time=24:00:00
 #SBATCH -J l2-har
 # Gate of phase 4 of the 2.0.0 development: XA2DE on har (561 features), whose
-# model takes about 240 GiB and only fits in n013 or n012 (377 GB), asked for
-# in exclusive as the audit did (job 294010), so that the times can be compared.
-# Two runs of the 25 folds, one fold at a time:
+# model takes about 240 GiB and only fits in n013 or n012 (377 GB). Two runs of
+# the 25 folds, one fold at a time:
 #   webb   ADDITIVE alpha = 1, sum of joints, no frequency limit
 #   weka   M_ESTIMATE m = 1 and the defaults: the A2DE of Weka
 #
 #   cd <clone of BayesNet> && sbatch -o level2_out/har-%j.txt tests/level2/job_har.sh
-#   for n012: sbatch -p cpu-2025.1 -w n012 -c 256 -o level2_out/har-%j.txt tests/level2/job_har.sh
+#   for n012: sbatch -p cpu-2025.1 -w n012 -c 64 -o level2_out/har-%j.txt tests/level2/job_har.sh
+#
+# It asks for the memory it needs and 96 CPUs, not for the node in exclusive
+# (decision of 2026-12-20: the node is shared and the job would wait for it to
+# be empty). The accuracy and the peak of memory, which is what the gate
+# checks, do not depend on that; the times do, and are not comparable with
+# those of the audit (job 294010, the whole of n013). To have the node alone:
+# sbatch --exclusive -c 384 ...
 #
 # It builds the library and tests/level2/protocol inside the job, in this clone.
 set -uo pipefail
