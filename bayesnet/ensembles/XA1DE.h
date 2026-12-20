@@ -11,6 +11,9 @@
 #include <bayesnet/network/Smoothing.h>
 
 namespace bayesnet {
+    // fit throws std::runtime_error, before reserving anything, if the two tables
+    // of pairs of the engine need more than the physical memory of the machine
+    // (BayesNet#60).
     class XA1DE : public ExpClf {
     public:
         XA1DE();

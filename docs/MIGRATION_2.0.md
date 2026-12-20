@@ -14,7 +14,7 @@ is in [`CHANGELOG.md`](../CHANGELOG.md).
 - [2. `XA1DE`](#2-xa1de)
 - [3. `XA2DE`](#3-xa2de)
 - [4. `order: "rand"` needs `seed`](#4-order-rand-needs-seed)
-- [5. Things that left the library](#5-things-that-left-the-library)
+- [5. Things that left the library, and a new refusal](#5-things-that-left-the-library)
 - [6. Reproducing 1.5.1, model by model](#6-reproducing-151-model-by-model)
 - [7. Every intended numerical change](#7-every-intended-numerical-change)
 - [8. What is new and breaks nothing](#8-what-is-new-and-breaks-nothing)
@@ -30,6 +30,7 @@ is in [`CHANGELOG.md`](../CHANGELOG.md).
 | `{"order": "rand"}` in a boosting ensemble | `setHyperparameters` throws | Add `"seed"`. 1.5.1 cannot be reproduced: [section 4](#4-order-rand-needs-seed) |
 | `#include <bayesnet/ensembles/Xaode2de.hpp>` | The header is gone | `XA2DE`, or the engine `Xa2de`. [Section 5](#5-things-that-left-the-library) |
 | `CESTNIK` on `XSPODE`, `XSP2DE`, `XBAODE` or `XBA2DE` | No equivalent | [Section 1](#m_estimaten-is-not-always-the-cestnik-of-151) |
+| A model of the X family larger than the memory of the machine | `fit` throws `std::runtime_error` before reserving anything, where 1.5.1 tried | [Section 5](#models-that-do-not-fit-in-memory) |
 | Anything else: `TAN`, `KDB`, `SPODE`, `SPnDE`, `AODE`, `A2DE`, the `Ld` models, `BoostAODE`, `BoostA2DE`, `XSPODE`, `XSP2DE`, `XBAODE`, `XBA2DE` with their defaults | The same predictions | Change `Smoothing_t::ORIGINAL` for `Smoothing::additive()` and nothing else |
 
 ## 1. The smoothing is an object
@@ -191,6 +192,35 @@ split of `convergence`.
 | `bayesnet::Smoothing_t` | `bayesnet::Smoothing` ([section 1](#1-the-smoothing-is-an-object)) |
 | `bayesnet/ensembles/Xaode2de.hpp`, the A2DE engine with tables of doubles | The classifier `XA2DE`, or its engine `bayesnet/ensembles/Xa2de.hpp` |
 | Weights in `XA1DE` and `XA2DE` | They never used the weights that `fit` received, in 1.5.1 either: every instance weighs the same. It is now written in their headers |
+
+### Models that do not fit in memory
+
+`XSPODE`, `XSP2DE` and `XA1DE` now work out what their tables need before
+reserving them and compare it with the physical memory of the machine. If it
+is more, `fit` throws `std::runtime_error`, with the memory needed and the
+memory there is:
+
+```
+XSp2de: the model with the superparents 0 and 1, of 3 features and 2 classes, needs 3725.29 GiB and the physical memory of this machine is 61.92 GiB
+```
+
+In 1.5.1 they reserved whatever the size was, and a model larger than the
+memory ended in `std::bad_alloc`, in the process killed by the system or,
+over 2^31 cells, in a wrong size reserved. What this changes:
+
+- **A model that fitted in swap no longer fits.** The limit is the physical
+  memory, not the virtual one, and it cannot be set in these three models.
+- **`XBAODE` and `XBA2DE` fit their models one by one**, so the check is on
+  every model, not on the ensemble; the budget of the ensemble is still
+  `max_memory_gb` of `XBA2DE`.
+- **What counts is the peak of the fit**: the counts and the probabilities of a
+  `XSPODE` or `XSP2DE`, which are both alive while it fits, and the two tables of
+  pairs of `XA1DE`.
+- `XA2DE` already had this check, with a limit that can be set
+  (`max_memory_gb`).
+
+Code that caught `std::bad_alloc` around `fit` of these models has to catch
+`std::runtime_error` as well.
 
 ## 6. Reproducing 1.5.1, model by model
 

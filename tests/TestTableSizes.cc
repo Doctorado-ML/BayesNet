@@ -107,7 +107,8 @@ TEST_CASE("Declared states that the data does not reach do not change the answer
     // The tables are larger and laid out with other offsets; with no smoothing
     // the cells that no instance reaches add nothing, so the model answers the
     // same on the values it has seen
-    auto small = declared(4, 2), large = declared(4, 300);
+    // 60 states: the SP2DE holds 2 children of 60^3 cells per class, a few MiB
+    auto small = declared(4, 2), large = declared(4, 60);
     SECTION("XA1DE")
     {
         bayesnet::XA1DE a, b;

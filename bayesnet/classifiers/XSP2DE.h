@@ -14,6 +14,10 @@
 
 namespace bayesnet {
 
+// fit throws std::runtime_error, before reserving anything, if the tables of
+// the children (counts and probabilities, both alive while fitting) need more
+// than the physical memory of the machine (BayesNet#60). The limit cannot be
+// set here; XBA2DE has a budget for its ensemble, max_memory_gb.
 class XSp2de : public Classifier {
   public:
     XSp2de(int spIndex1, int spIndex2);

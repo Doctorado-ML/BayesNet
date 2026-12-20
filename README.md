@@ -178,6 +178,13 @@ A SPODE and a SP2DE (one or two superparents for every other feature) on
 tables of their own, without a `Network`: the models that `XBAODE` and `XBA2DE`
 boost.
 
+**They do not fit a model that does not fit in memory.** Before reserving its
+tables, the model compares what they need with the physical memory of the
+machine, and if it is more `fit` throws `std::runtime_error` with both
+figures. The same holds for `XA1DE`, and for `XBAODE` and `XBA2DE`, which fit
+these models one by one. Before 2.0.0 they tried, whatever the size. `XA2DE`
+has the same check, with a limit that can be set (`max_memory_gb`).
+
 #### - XA1DE
 
 AODE (Webb et al., 2005): the joint probabilities of the SPODE of every feature,
@@ -190,6 +197,10 @@ SPODE takes part in the prediction of an instance only if the value the
 instance gives to its superparent appears in at least that many training
 instances; with none left, the answer is naive Bayes. Default `1`, as in Weka;
 `0` is no limit.
+
+`fit` throws `std::runtime_error` if its tables, which grow with the square of
+the sum of the states of the features, need more than the physical memory of
+the machine (see XSPODE and XSP2DE).
 
 Every instance weighs the same in `XA1DE` and in `XA2DE`: they do not use the
 weights that `fit` receives.
