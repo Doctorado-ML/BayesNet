@@ -1,0 +1,242 @@
+{
+ "origin": "BoostA2DE experiment audit, evidencia/har-n013 (Slurm job 294010, node n013, 2026-12-14): the A2DE engine of the audit on har, 5 seeds by 5 folds",
+ "dataset": "har",
+ "features": 561,
+ "samples": 10299,
+ "classes": 6,
+ "peak_VmHWM_kB": {
+  "a2de": 252085304,
+  "a2de-weka": 252071456
+ },
+ "seconds": {
+  "a2de": 2095.710714941,
+  "a2de-weka": 2125.344308713
+ },
+ "folds": [
+  {
+   "seed": 42,
+   "fold": 0,
+   "n_test": 2058,
+   "additive_sum_of_joints": 0.966958224773407,
+   "additive_mean_of_posteriors": 0.9237123131752014,
+   "m_estimate_sum_of_joints": 0.9834790825843811,
+   "weka_a2de": 0.9834790825843811
+  },
+  {
+   "seed": 42,
+   "fold": 1,
+   "n_test": 2061,
+   "additive_sum_of_joints": 0.9650654792785645,
+   "additive_mean_of_posteriors": 0.9238234162330627,
+   "m_estimate_sum_of_joints": 0.9810771346092224,
+   "weka_a2de": 0.9810771346092224
+  },
+  {
+   "seed": 42,
+   "fold": 2,
+   "n_test": 2059,
+   "additive_sum_of_joints": 0.968431293964386,
+   "additive_mean_of_posteriors": 0.9174356460571289,
+   "m_estimate_sum_of_joints": 0.9805731177330017,
+   "weka_a2de": 0.9805731177330017
+  },
+  {
+   "seed": 42,
+   "fold": 3,
+   "n_test": 2061,
+   "additive_sum_of_joints": 0.9650654792785645,
+   "additive_mean_of_posteriors": 0.9165453910827637,
+   "m_estimate_sum_of_joints": 0.9771955609321594,
+   "weka_a2de": 0.9771955609321594
+  },
+  {
+   "seed": 42,
+   "fold": 4,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9606795907020569,
+   "additive_mean_of_posteriors": 0.9194175004959106,
+   "m_estimate_sum_of_joints": 0.9786407947540283,
+   "weka_a2de": 0.9786407947540283
+  },
+  {
+   "seed": 123,
+   "fold": 0,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9703883528709412,
+   "additive_mean_of_posteriors": 0.9233009815216064,
+   "m_estimate_sum_of_joints": 0.9834951162338257,
+   "weka_a2de": 0.9834951162338257
+  },
+  {
+   "seed": 123,
+   "fold": 1,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9650485515594482,
+   "additive_mean_of_posteriors": 0.9218446612358093,
+   "m_estimate_sum_of_joints": 0.9737864136695862,
+   "weka_a2de": 0.9737864136695862
+  },
+  {
+   "seed": 123,
+   "fold": 2,
+   "n_test": 2058,
+   "additive_sum_of_joints": 0.967930018901825,
+   "additive_mean_of_posteriors": 0.9290573596954346,
+   "m_estimate_sum_of_joints": 0.9781340956687927,
+   "weka_a2de": 0.9781340956687927
+  },
+  {
+   "seed": 123,
+   "fold": 3,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9669902920722961,
+   "additive_mean_of_posteriors": 0.924271821975708,
+   "m_estimate_sum_of_joints": 0.9757281541824341,
+   "weka_a2de": 0.9757281541824341
+  },
+  {
+   "seed": 123,
+   "fold": 4,
+   "n_test": 2061,
+   "additive_sum_of_joints": 0.9640951156616211,
+   "additive_mean_of_posteriors": 0.903930127620697,
+   "m_estimate_sum_of_joints": 0.9805919528007507,
+   "weka_a2de": 0.9805919528007507
+  },
+  {
+   "seed": 456,
+   "fold": 0,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9606795907020569,
+   "additive_mean_of_posteriors": 0.9165048599243164,
+   "m_estimate_sum_of_joints": 0.9723300933837891,
+   "weka_a2de": 0.9723300933837891
+  },
+  {
+   "seed": 456,
+   "fold": 1,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9563106894493103,
+   "additive_mean_of_posteriors": 0.9135922193527222,
+   "m_estimate_sum_of_joints": 0.9762135744094849,
+   "weka_a2de": 0.9762135744094849
+  },
+  {
+   "seed": 456,
+   "fold": 2,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9713592529296875,
+   "additive_mean_of_posteriors": 0.9228155612945557,
+   "m_estimate_sum_of_joints": 0.9830096960067749,
+   "weka_a2de": 0.9830096960067749
+  },
+  {
+   "seed": 456,
+   "fold": 3,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9665048718452454,
+   "additive_mean_of_posteriors": 0.9189320206642151,
+   "m_estimate_sum_of_joints": 0.9781553149223328,
+   "weka_a2de": 0.9781553149223328
+  },
+  {
+   "seed": 456,
+   "fold": 4,
+   "n_test": 2059,
+   "additive_sum_of_joints": 0.9703739881515503,
+   "additive_mean_of_posteriors": 0.9213210344314575,
+   "m_estimate_sum_of_joints": 0.9791160821914673,
+   "weka_a2de": 0.9791160821914673
+  },
+  {
+   "seed": 789,
+   "fold": 0,
+   "n_test": 2061,
+   "additive_sum_of_joints": 0.9602134823799133,
+   "additive_mean_of_posteriors": 0.9160601496696472,
+   "m_estimate_sum_of_joints": 0.9747695326805115,
+   "weka_a2de": 0.9747695326805115
+  },
+  {
+   "seed": 789,
+   "fold": 1,
+   "n_test": 2059,
+   "additive_sum_of_joints": 0.9645459055900574,
+   "additive_mean_of_posteriors": 0.9232637286186218,
+   "m_estimate_sum_of_joints": 0.9796017408370972,
+   "weka_a2de": 0.9796017408370972
+  },
+  {
+   "seed": 789,
+   "fold": 2,
+   "n_test": 2059,
+   "additive_sum_of_joints": 0.9645459055900574,
+   "additive_mean_of_posteriors": 0.9266634583473206,
+   "m_estimate_sum_of_joints": 0.9766877293586731,
+   "weka_a2de": 0.9766877293586731
+  },
+  {
+   "seed": 789,
+   "fold": 3,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9660193920135498,
+   "additive_mean_of_posteriors": 0.9189320206642151,
+   "m_estimate_sum_of_joints": 0.9771844744682312,
+   "weka_a2de": 0.9771844744682312
+  },
+  {
+   "seed": 789,
+   "fold": 4,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9708737730979919,
+   "additive_mean_of_posteriors": 0.917475700378418,
+   "m_estimate_sum_of_joints": 0.9815533757209778,
+   "weka_a2de": 0.9815533757209778
+  },
+  {
+   "seed": 1024,
+   "fold": 0,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9660193920135498,
+   "additive_mean_of_posteriors": 0.9135922193527222,
+   "m_estimate_sum_of_joints": 0.9786407947540283,
+   "weka_a2de": 0.9786407947540283
+  },
+  {
+   "seed": 1024,
+   "fold": 1,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9669902920722961,
+   "additive_mean_of_posteriors": 0.9184466004371643,
+   "m_estimate_sum_of_joints": 0.9771844744682312,
+   "weka_a2de": 0.9771844744682312
+  },
+  {
+   "seed": 1024,
+   "fold": 2,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9713592529296875,
+   "additive_mean_of_posteriors": 0.9189320206642151,
+   "m_estimate_sum_of_joints": 0.9800971150398254,
+   "weka_a2de": 0.9800971150398254
+  },
+  {
+   "seed": 1024,
+   "fold": 3,
+   "n_test": 2060,
+   "additive_sum_of_joints": 0.9679611921310425,
+   "additive_mean_of_posteriors": 0.9266990423202515,
+   "m_estimate_sum_of_joints": 0.9791262149810791,
+   "weka_a2de": 0.9791262149810791
+  },
+  {
+   "seed": 1024,
+   "fold": 4,
+   "n_test": 2059,
+   "additive_sum_of_joints": 0.95726078748703,
+   "additive_mean_of_posteriors": 0.9184070229530334,
+   "m_estimate_sum_of_joints": 0.9732879996299744,
+   "weka_a2de": 0.9732879996299744
+  }
+ ]
+}

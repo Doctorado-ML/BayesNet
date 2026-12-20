@@ -19,7 +19,8 @@ Heavy checks of the 2.0.0 development. They need the datasets and the results of
 | `memory.cc` | Test M (step 3.5). Fits the A2DE engine (`Xa2de`) on synthetic data of a given shape and prints the memory it estimated before fitting against the growth of the resident memory of the process. Built as `build_Level2/memory` |
 | `weka_ande.py` | Writes folds in ARFF, fits the A1DE or the A2DE of Weka on them (`tests/weka/WekaAnDE.java`) and compares it with `XA1DE` or `XA2DE` (`MODEL`) instance by instance. It needs Java, Weka and the AnDE package |
 | `job_weka.sh` | `weka_ande.py` for `XA2DE` on the WareWulf cluster, on the 24 datasets on which the A2DE of Weka neither overflows nor runs out of memory. The compute nodes have no Java: the job takes a runtime, the jars and `WekaAnDE.class` from a folder (`WEKA_HOME`), as its header says |
-| `job_har.sh` | `XA2DE` on `har` (561 features, about 240 GiB), on `n013` or `n012` in exclusive: sum of joints with `ADDITIVE`, and the defaults with `M_ESTIMATE`, 25 folds each, one at a time, with the peak of resident memory |
+| `job_har.sh` | `XA2DE` on `har` (561 features, about 233 GiB), on `n013` or `n012`: sum of joints with `ADDITIVE`, and the defaults with `M_ESTIMATE`, 25 folds each, one at a time, with the peak of resident memory. It asks for its memory, not for the node in exclusive |
+| `compare_har.py` | Compares those 50 folds with the ones of the audit (`tests/data/audit/har-a2de.json`, Slurm job 294010) |
 
 The load, the partition and the discretization are not written again: `Dataset.cpp` and `Discretization.cpp` of Platform are compiled into the program, with the same `folding` and `fimdlp` that the library uses. `src/common` of Platform is the same in the commit of the second execution (`948693d`, 1.1.8) and in its `main` of 2026-12-18 (`5527037`).
 
