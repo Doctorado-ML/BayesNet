@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-20
+
 ### Breaking changes of 2.0.0, at a glance
 
 2.0.0 changes numbers, not the shape of the API. [`docs/MIGRATION_2.0.md`](docs/MIGRATION_2.0.md) says what to change in the code that uses the library and how to get back what 1.5.1 gave. The lines R1 to R10 are those of the register of intended numerical changes of the development: nothing else moves a result.
