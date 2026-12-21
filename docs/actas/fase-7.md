@@ -64,7 +64,7 @@ Ningún trabajo falló ni hubo que repetir ninguno. Las fases 5 y 6 no tienen pu
 - **`XA2DE` cubre 38 datasets** (los de S2) más `har` aparte; el A2DE de Weka, 24, porque en el resto se desborda o se queda sin memoria.
 - **`har` volvió a pedirse sin exclusiva**, así que sus tiempos (99 y 83 min por pasada) no se comparan con los de la auditoría.
 - **Tres compiladores**: GCC 16.2.1 y Apple clang 21 en el nivel 1; GCC 14.3.0 en el nivel 2 y en los sanitizadores de Linux.
-- **La fecha de `CHANGELOG.md`** para la 2.0.0 es 2026-12-20; si la etiqueta se pone otro día, se corrige en el commit que se etiquete.
+- **La fecha de `CHANGELOG.md`** para la 2.0.0 es 2026-12-21, el día de la etiqueta. Se corrigió en el último commit antes de etiquetar (era 2026-12-20, el día del candidato); ese commit solo cambia esa fecha y esta línea.
 
 ## Abierto
 
