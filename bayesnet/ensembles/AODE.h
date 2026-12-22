@@ -14,6 +14,7 @@ namespace bayesnet {
         AODE(bool predict_voting = false);
         virtual ~AODE() {};
         void setHyperparameters(const nlohmann::json& hyperparameters) override;
+        nlohmann::json getHyperparameters() const override { return { { "predict_voting", predict_voting } }; }
         std::vector<std::string> graph(const std::string& title = "AODE") const override;
     protected:
         void buildModel(const torch::Tensor& weights) override;

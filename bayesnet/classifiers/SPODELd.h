@@ -24,6 +24,13 @@ namespace bayesnet {
             Proposal::setHyperparameters(hyperparameters);
             SPODE::setHyperparameters(hyperparameters);
         }
+        // Those of the local discretization and those of SPODE
+        nlohmann::json getHyperparameters() const override
+        {
+            auto hyperparameters = Proposal::getHyperparameters();
+            hyperparameters.update(SPODE::getHyperparameters());
+            return hyperparameters;
+        }
         torch::Tensor predict(torch::Tensor& X) override;
         torch::Tensor predict_proba(torch::Tensor& X) override;
         static inline std::string version() { return "0.0.1"; };

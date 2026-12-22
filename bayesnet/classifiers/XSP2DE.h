@@ -22,6 +22,10 @@ class XSp2de : public Classifier {
   public:
     XSp2de(int spIndex1, int spIndex2);
     void setHyperparameters(const nlohmann::json &hyperparameters_) override;
+    nlohmann::json getHyperparameters() const override
+    {
+      return { { "parent1", superParent1_ }, { "parent2", superParent2_ }, { "joint_parents", jointParents_ } };
+    }
     void fitx(torch::Tensor &X, torch::Tensor &y, torch::Tensor &weights_, const Smoothing& smoothing);
     std::vector<double> predict_proba(const std::vector<int> &instance) const;
     std::vector<std::vector<double>> predict_proba(std::vector<std::vector<int>> &test_data) override;

@@ -62,6 +62,15 @@ namespace bayesnet {
         std::vector<std::string> getNotes() const override { return notes; }
         std::vector<std::string> graph(const std::string& title = "") const override { return {}; }
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
+        nlohmann::json getHyperparameters() const override
+        {
+            return {
+                { "joint_parents", joint_parents_ },
+                { "max_memory_gb", max_memory_gb_ },
+                { "aggregation", aode_.aggregation() == Xa2de::Aggregation::JOINT ? "joint" : "posterior" },
+                { "min_frequency", aode_.getMinFrequency() },
+            };
+        }
     protected:
         void buildModel(const torch::Tensor& weights) override {};
         // Every instance weighs the same: the weights that fit receives are

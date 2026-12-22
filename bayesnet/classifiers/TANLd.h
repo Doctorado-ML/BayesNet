@@ -25,6 +25,13 @@ namespace bayesnet {
             Proposal::setHyperparameters(hyperparameters);
             TAN::setHyperparameters(hyperparameters);
         }
+        // Those of the local discretization and those of TAN
+        nlohmann::json getHyperparameters() const override
+        {
+            auto hyperparameters = Proposal::getHyperparameters();
+            hyperparameters.update(TAN::getHyperparameters());
+            return hyperparameters;
+        }
         torch::Tensor predict(torch::Tensor& X) override;
         torch::Tensor predict_proba(torch::Tensor& X) override;
     };

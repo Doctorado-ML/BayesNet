@@ -134,6 +134,37 @@ namespace bayesnet {
         }
         Classifier::setHyperparameters(hyperparameters);
     }
+    nlohmann::json Boost::getHyperparameters() const
+    {
+        nlohmann::json all = {
+            { "order", order_algorithm },
+            { "adaboost", adaboost },
+            { "weight_update", weight_update },
+            { "alpha_block", alpha_block },
+            { "convergence", convergence },
+            { "convergence_best", convergence_best },
+            { "bisection", bisection },
+            { "threshold", threshold },
+            { "maxTolerance", maxTolerance },
+            { "predict_voting", predict_voting },
+            { "weightless", weightless },
+            { "block_update", block_update },
+        };
+        if (order_algorithm == Orders.RAND && seedGiven) {
+            all["seed"] = seed;
+        }
+        if (selectFeatures) {
+            all["select_features"] = select_features_algorithm;
+        }
+        // The classes that derive from this one take only some of them
+        auto hyperparameters = nlohmann::json::object();
+        for (const auto& name : validHyperparameters) {
+            if (all.contains(name)) {
+                hyperparameters[name] = all[name];
+            }
+        }
+        return hyperparameters;
+    }
     void Boost::add_model(std::unique_ptr<Classifier> model, double significance)
     {
         models.push_back(std::move(model));

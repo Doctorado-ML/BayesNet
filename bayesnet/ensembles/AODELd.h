@@ -21,6 +21,18 @@ namespace bayesnet {
         {
             hyperparameters = hyperparameters_;
         }
+        // Those of the local discretization, which the SPODELd models take
+        // when the ensemble is fitted: the defaults and, over them, what the
+        // last call to setHyperparameters received. Unlike in the other
+        // classifiers, a call replaces what the one before gave
+        nlohmann::json getHyperparameters() const override
+        {
+            auto effective = Proposal::getHyperparameters();
+            if (hyperparameters.is_object()) {
+                effective.update(hyperparameters);
+            }
+            return effective;
+        }
     protected:
         void trainModel(const torch::Tensor& weights, const Smoothing& smoothing) override;
         void buildModel(const torch::Tensor& weights) override;

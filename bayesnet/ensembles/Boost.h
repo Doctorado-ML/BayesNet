@@ -40,6 +40,10 @@ namespace bayesnet {
         explicit Boost(bool predict_voting = false);
         virtual ~Boost() override = default;
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
+        // Those of the valid hyperparameters of the class that have a value:
+        // seed only with order = "rand" and select_features only when a
+        // feature selection is asked for
+        nlohmann::json getHyperparameters() const override;
     protected:
         std::vector<int> featureSelection(torch::Tensor& weights_);
         void buildModel(const torch::Tensor& weights) override;

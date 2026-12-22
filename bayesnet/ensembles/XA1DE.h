@@ -23,6 +23,7 @@ namespace bayesnet {
         // training instances; with none left, the prediction is naive Bayes.
         // 1 by default, as the A1DE of Weka; 0 is no limit
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
+        nlohmann::json getHyperparameters() const override { return { { "min_frequency", min_frequency_ } }; }
     protected:
         void buildModel(const torch::Tensor& weights) override {};
         // Every instance weighs the same: the weights that fit receives are

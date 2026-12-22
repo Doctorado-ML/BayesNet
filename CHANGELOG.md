@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-22
+
+### Added
+
+- **`getHyperparameters()`: the hyperparameters a classifier is using** (Platform#18). `BaseClassifier` gains `virtual nlohmann::json getHyperparameters() const`, which returns a JSON object with every hyperparameter that `setHyperparameters` takes and its value, those by default included. Until now `setHyperparameters` consumed them and there was no way to read them: a result run with `{}` did not say what the model had used, and since 2.0.0 the same `{}` is another model in `XA1DE` and `XA2DE`.
+  - **What it returns can be set**: given to `setHyperparameters` of another object of the same class, that object answers the same. The fit does not change it.
+  - **Two hyperparameters are left out while they have no value**, both in the boosting ensembles: `seed` without `order: "rand"`, where `setHyperparameters` rejects it, and `select_features` when no feature selection is asked for.
+  - **Only what the class takes**: `XBA2DE` does not report the hyperparameters of `Boost` that it fixes (`select_features`, `threshold`, `bisection`, `block_update`, `alpha_block`), and `XA1DE` reports `min_frequency` alone.
+  - **The Ld classifiers** report those of the local discretization and those of their model: `parent` in `TANLd` and `SPODELd`, `k` and `theta` in `KDBLd`. `AODELd` reports the defaults of the local discretization and, over them, what its last `setHyperparameters` received.
+  - **`TAN` reports `parent: -1`** while the root is the feature with the most mutual information with the class, which is the default.
+  - **The float hyperparameters** (`theta`, `ld_proposed_cuts`) are reported with the shortest decimal form that gives the float back: `0.03`, not `0.029999999329447746` (`bayesnet/utils/JsonFloat.h`).
+  - **It is not pure**: a classifier written outside the library that derives from `BaseClassifier` goes on compiling and answers `{}`, as `SPnDE` does, which has no hyperparameters.
+  - No result changes. New test category `[Hyperparameters]`; `sample/` prints the hyperparameters of the model.
+
+### Fixed
+
+- **`getValidHyperparameters()` of `TANLd` and `SPODELd` includes `parent`**, which their `setHyperparameters` has always taken.
+
 ## [2.0.1] - 2026-12-22
 
 ### Fixed

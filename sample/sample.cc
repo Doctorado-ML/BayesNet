@@ -177,6 +177,7 @@ int main(int argc, char* argv[])
         score = clf->score(data.X, data.y);
     }
 
+    std::cout << "Hyperparameters: " << clf->getHyperparameters().dump() << "\n";
     std::cout << "Score:   " << score << std::endl;
     return 0;
 }
