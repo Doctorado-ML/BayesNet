@@ -38,7 +38,6 @@ namespace bayesnet {
     public:
         XA2DE();
         virtual ~XA2DE() override = default;
-        std::string getVersion() override { return version; };
         // BaseClassifier interface (delegates to the flat engine, bypassing Network)
         std::vector<int> predict(std::vector<std::vector<int>>& X) override;
         torch::Tensor predict(torch::Tensor& X) override;
@@ -77,7 +76,6 @@ namespace bayesnet {
         double max_memory_gb_ = 0.0;
         const std::string CLASSIFIER_NOT_FITTED = "Classifier has not been fitted";
     private:
-        std::string version = "1.0.1";
         CountingSemaphore& semaphore_;
     };
 }

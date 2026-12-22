@@ -16,7 +16,6 @@ namespace bayesnet {
         virtual ~XBA2DE() = default;
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
         std::vector<std::string> graph(const std::string& title = "XBA2DE") const override;
-        std::string getVersion() override { return version; };
     protected:
         void trainModel(const torch::Tensor& weights, const Smoothing& smoothing) override;
     private:
@@ -27,7 +26,6 @@ namespace bayesnet {
         // 0 means unlimited. It bounds the tables of the accumulated XSp2de models
         // only -- not the dataset, the metrics or the pair ranking.
         double max_memory_gb_ = 0.0;
-        std::string version = "0.9.11";
     };
 }
 #endif
