@@ -77,6 +77,7 @@ make conan-clean
 - Fingerprint: the fingerprint of a training set, the same on every platform (`bayesnet/utils/Fingerprint.h`)
 - Sizes: tables of more than 2^31 cells in `Xaode`, `XSpode` and `XSp2de`, and the error when a model does not fit in memory
 - Counts: the integer counts of the A2DE engine, one table per triple of features (`TripleCounts`)
+- Hyperparameters: `getHyperparameters`, the hyperparameters a classifier is using, those by default included
 - Golden: regression net against stored values, those of 1.5.1 except where 2.0.0 changes a result on purpose (`tests/data/golden`, see `tests/README.md`). Regenerate with `make golden` only when a change of behaviour is intended, in a commit of its own
 
 ### Heavy tests
@@ -155,7 +156,7 @@ With Conan:
 ```txt
 # conanfile.txt
 [requires]
-bayesnet/2.0.1
+bayesnet/2.1.0
 
 [generators]
 CMakeDeps

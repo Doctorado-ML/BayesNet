@@ -24,7 +24,7 @@ You can use the library with the [Conan](https://conan.io/) package manager. In 
 
 ```txt
 [requires]
-bayesnet/2.0.1
+bayesnet/2.1.0
 
 [generators]
 CMakeDeps
@@ -75,6 +75,25 @@ clf.fit(X, y, features, className, states, bayesnet::Smoothing::additive());
 | `Smoothing::none()` | `"NONE"` | No smoothing |
 
 `alpha` and `m` are numbers of instances, whatever the weights add up to.
+
+### Hyperparameters
+
+`setHyperparameters` takes a JSON object and `getHyperparameters` (since 2.1.0)
+returns the one the classifier is using, the values by default included:
+
+```cpp
+auto clf = bayesnet::XA2DE();
+clf.setHyperparameters({ { "min_frequency", 30 } });
+std::cout << clf.getHyperparameters().dump() << std::endl;
+// {"aggregation":"joint","joint_parents":true,"max_memory_gb":0.0,"min_frequency":30}
+```
+
+It has every hyperparameter the classifier takes (`getValidHyperparameters`),
+so a result stored with it says what the model used, also when it was run with
+`{}`. Given to `setHyperparameters` of another object of the same class, that
+object answers the same. Two hyperparameters of the boosting ensembles are left
+out while they have no value: `seed` without `order: "rand"` and
+`select_features` when no feature selection is asked for.
 
 ## Building and Testing
 

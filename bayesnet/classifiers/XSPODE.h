@@ -42,6 +42,7 @@ namespace bayesnet {
         std::vector<std::string> graph(const std::string& title) const override { return std::vector<std::string>({ title }); }
         void fitx(torch::Tensor& X, torch::Tensor& y, torch::Tensor& weights_, const Smoothing& smoothing);
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
+        nlohmann::json getHyperparameters() const override { return { { "parent", superParent_ } }; }
 
         //
         // Classifier interface

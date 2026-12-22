@@ -20,6 +20,8 @@ namespace bayesnet {
     public:
         Proposal(torch::Tensor& pDataset, std::vector<std::string>& features_, std::string& className_, std::vector<std::string>& notes);
         void setHyperparameters(nlohmann::json& hyperparameters_);
+        // The hyperparameters of the local discretization, with their values
+        nlohmann::json getHyperparameters() const;
     protected:
         void checkInput(const torch::Tensor& X, const torch::Tensor& y);
         torch::Tensor prepareX(torch::Tensor& X);

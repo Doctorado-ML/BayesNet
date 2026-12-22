@@ -14,6 +14,7 @@ namespace bayesnet {
         explicit SPODE(int root);
         virtual ~SPODE() = default;
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
+        nlohmann::json getHyperparameters() const override { return { { "parent", root } }; }
         std::vector<std::string> graph(const std::string& name = "SPODE") const override;
     protected:
         void buildModel(const torch::Tensor& weights) override;

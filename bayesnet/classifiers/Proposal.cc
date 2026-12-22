@@ -9,6 +9,7 @@
 #include <cmath>
 #include <limits>
 #include "Classifier.h"
+#include "bayesnet/utils/JsonFloat.h"
 #include "KDB.h"
 #include "TAN.h"
 #include "SPODE.h"
@@ -55,6 +56,24 @@ namespace bayesnet {
             convergence_params.verbose = hyperparameters["verbose_convergence"];
             hyperparameters.erase("verbose_convergence");
         }
+    }
+
+    nlohmann::json Proposal::getHyperparameters() const
+    {
+        std::string algorithm = "MDLP";
+        if (discretizationType == discretization_t::BINQ) {
+            algorithm = "BINQ";
+        } else if (discretizationType == discretization_t::BINU) {
+            algorithm = "BINU";
+        }
+        return {
+            { "ld_algorithm", algorithm },
+            { "ld_proposed_cuts", jsonFloat(ld_params.proposed_cuts) },
+            { "mdlp_min_length", ld_params.min_length },
+            { "mdlp_max_depth", ld_params.max_depth },
+            { "max_iterations", convergence_params.maxIterations },
+            { "verbose_convergence", convergence_params.verbose },
+        };
     }
 
     void Proposal::checkInput(const torch::Tensor& X, const torch::Tensor& y)

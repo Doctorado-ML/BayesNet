@@ -11,6 +11,7 @@ namespace bayesnet {
     TANLd::TANLd() : TAN(), Proposal(dataset, features, className, TAN::notes)
     {
         validHyperparameters = validHyperparameters_ld; // Inherits the valid hyperparameters from Proposal
+        validHyperparameters.push_back("parent"); // which setHyperparameters has always taken
     }
     TANLd& TANLd::fit(torch::Tensor& X_, torch::Tensor& y_, const std::vector<std::string>& features_, const std::string& className_, std::map<std::string, std::vector<int>>& states_, const Smoothing& smoothing)
     {

@@ -15,6 +15,14 @@ namespace bayesnet {
         explicit XBA2DE(bool predict_voting = false);
         virtual ~XBA2DE() = default;
         void setHyperparameters(const nlohmann::json& hyperparameters_) override;
+        // Those of Boost that this class takes, beta and max_memory_gb
+        nlohmann::json getHyperparameters() const override
+        {
+            auto hyperparameters = Boost::getHyperparameters();
+            hyperparameters["beta"] = beta_;
+            hyperparameters["max_memory_gb"] = max_memory_gb_;
+            return hyperparameters;
+        }
         std::vector<std::string> graph(const std::string& title = "XBA2DE") const override;
     protected:
         void trainModel(const torch::Tensor& weights, const Smoothing& smoothing) override;

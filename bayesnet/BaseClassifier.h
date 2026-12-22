@@ -45,6 +45,15 @@ namespace bayesnet {
         std::vector<std::string> virtual getNotes() const = 0;
         std::string virtual dump_cpt() const = 0;
         virtual void setHyperparameters(const nlohmann::json& hyperparameters) = 0;
+        // The hyperparameters the classifier is using, those by default
+        // included: every one that setHyperparameters takes, with its value.
+        // What it returns can be given to setHyperparameters of another object
+        // of the same class, which then answers the same. A hyperparameter
+        // that has no value is left out: the seed of the boosting ensembles
+        // without order = "rand", and select_features when no feature
+        // selection is asked for. It is not pure so that the classifiers
+        // written outside the library go on compiling: they answer {}
+        virtual nlohmann::json getHyperparameters() const { return nlohmann::json::object(); }
         std::vector<std::string>& getValidHyperparameters() { return validHyperparameters; }
     protected:
         virtual void trainModel(const torch::Tensor& weights, const Smoothing& smoothing) = 0;
