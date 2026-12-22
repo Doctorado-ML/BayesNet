@@ -24,7 +24,7 @@ You can use the library with the [Conan](https://conan.io/) package manager. In 
 
 ```txt
 [requires]
-bayesnet/2.0.0
+bayesnet/2.0.1
 
 [generators]
 CMakeDeps

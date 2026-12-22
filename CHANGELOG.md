@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-22
+
+### Fixed
+
+- **`XA1DE`, `XA2DE`, `XBAODE` and `XBA2DE` answer `getVersion()` with the version of the library.** Each one kept a number of its own, which 2.0.0 left as it was: `1.0.1` in `XA1DE` and `XA2DE`, `0.9.9` in `XBAODE` and `0.9.11` in `XBA2DE`. They now inherit `getVersion()` from `Classifier`, as every other classifier does, and answer `2.0.1`. Their tests compare with the version CMake configures, not with a literal. No result changes.
+
 ## [2.0.0] - 2026-12-21
 
 ### Breaking changes of 2.0.0, at a glance

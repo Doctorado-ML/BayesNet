@@ -14,14 +14,12 @@ namespace bayesnet {
     class XBAODE : public Boost {
     public:
         XBAODE();
-        std::string getVersion() override { return version; };
     protected:
         void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
     private:
         std::vector<int> initializeModels(const Smoothing& smoothing);
         std::vector<std::vector<int>> X_train_, X_test_;
         std::vector<int> y_train_, y_test_;
-        std::string version = "0.9.9";
     };
 }
 #endif // XBAODE_H

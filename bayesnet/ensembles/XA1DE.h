@@ -18,7 +18,6 @@ namespace bayesnet {
     public:
         XA1DE();
         virtual ~XA1DE() override = default;
-        std::string getVersion() override { return version; };
         // min_frequency: a SPODE takes part in the prediction of an instance
         // only if the value of its superparent appears in at least that many
         // training instances; with none left, the prediction is naive Bayes.
@@ -30,7 +29,6 @@ namespace bayesnet {
         // not used, as in 1.5.1
         void trainModel(const torch::Tensor& weights, const bayesnet::Smoothing& smoothing) override;
     private:
-        std::string version = "1.0.1";
         long min_frequency_ = 1;
     };
 }
